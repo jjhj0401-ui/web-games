@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>도둑 잡기 게임 (Cop vs Thief)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap');
+    body {
+      font-family: 'Pretendard', sans-serif;
+      user-select: none;
+    }
+    canvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- 상단 타이틀 및 상태창 -->
+  <div class="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-3 mb-3 bg-slate-800 p-4 rounded-xl border border-slate-700 shadow-lg">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-amber-400 flex items-center gap-2">
+        <span>👮‍♂️</span> 도둑 잡기 리얼 액션 게임 <span>🦹‍♂️</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-0.5">실제 같은 관성 물리 조작과 구경꾼·시민 AI 탑재!</p>
+    </div>
+    
+    <!-- 점수 및 타이머 -->
+    <div class="flex items-center gap-4 bg-slate-900/80 px-4 py-2 rounded-lg border border-slate-700">
+      <div class="text-center">
+        <div class="text-xs text-slate-400">훔친 보석</div>
+        <div id="gemCount" class="text-lg font-bold text-cyan-400">💎 0 / 2</div>
+      </div>
+      <div class="w-px h-8 bg-slate-700"></div>
+      <div class="text-center">
+        <div class="text-xs text-slate-400">남은 시간</div>
+        <div id="timerText" class="text-lg font-bold text-emerald-400">60초</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 게임 캔버스 영역 -->
+  <div class="relative w-full max-w-4xl bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-700 shadow-2xl">
+    <canvas id="gameCanvas" width="900" height="600" class="w-full h-auto block bg-slate-900"></canvas>
+
+    <!-- 게임 시작/종료 오버레이 -->
+    <div id="overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 transition-all duration-300">
+      <div class="text-center max-w-md bg-slate-900 border border-slate-700 p-8 rounded-2xl shadow-2xl">
+        <div id="overlayIcon" class="text-6xl mb-3 animate-bounce">🚨</div>
+        <h2 id="overlayTitle" class="text-2xl font-extrabold text-white mb-2">도둑 잡기 게임</h2>
+        <p id="overlayDesc" class="text-slate-300 text-sm mb-6 leading-relaxed">
+          경찰은 도둑을 잡아 감옥으로 끌고 가야 합니다.<br>
+          도둑은 시민의 보석을 훔쳐 탈출구로 도망치세요!
+        </p>
+        <button id="startBtn" class="w-full py-3 px-6 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl shadow-lg transform active:scale-95 transition">
+          🎮 게임 시작하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 조작법 안내 가이드 -->
+  <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-3 mt-3 text-xs sm:text-sm">
+    <div class="bg-slate-800/90 p-3.5 rounded-xl border border-blue-500/30">
+      <div class="font-bold text-blue-400 text-base mb-1 flex items-center gap-1.5">
+        <span>👮‍♂️</span> 경찰 조작 (1P / 플레이어)
+      </div>
+      <ul class="text-slate-300 space-y-1">
+        <li><b class="text-white">이동</b>: <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">W</kbd><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">A</kbd><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">S</kbd><kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">D</kbd> 키</li>
+        <li><b class="text-white">달리기</b>: <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">Shift</kbd> 누르기 (스태미너 소모)</li>
+        <li><b class="text-white">총 쏘기</b>: <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">Space</kbd> (도둑 맞으면 2초간 기절)</li>
+        <li><b class="text-white">체포 및 가두기</b>: 도둑에게 닿으면 체포 ➔ 우하단 <span class="text-amber-400">감옥</span>으로 끌고가기</li>
+      </ul>
+    </div>
+
+    <div class="bg-slate-800/90 p-3.5 rounded-xl border border-red-500/30">
+      <div class="font-bold text-red-400 text-base mb-1 flex items-center gap-1.5">
+        <span>🦹‍♂️</span> 도둑 조작 (2P / 물리엔진 적용)
+      </div>
+      <ul class="text-slate-300 space-y-1">
+        <li><b class="text-white">실제 같은 물리 이동</b>: <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">방향키 ↑↓←→</kbd> (관성/역동적 뛰기 애니메이션)</li>
+        <li><b class="text-white">보석 훔치기</b>: 시민 옆에서 <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">E</kbd> 키 누르기</li>
+        <li><b class="text-white">감옥 탈옥</b>: 갇혔을 때 <kbd class="px-1.5 py-0.5 bg-slate-700 rounded text-amber-300">Q</kbd> 키 5회 연타</li>
+        <li><b class="text-white">승리 조건</b>: 보석 2개 훔치고 좌하단 <span class="text-emerald-400">탈출구</span> 도착 OR 60초 생존!</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // UI 요소
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const overlayIcon = document.getElementById("overlayIcon");
+    const startBtn = document.getElementById("startBtn");
+    const gemCountEl = document.getElementById("gemCount");
+    const timerTextEl = document.getElementById("timerText");
+
+    // 키보드 입력 관리
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      keys[e.key] = true;
+      if ((e.key === "q" || e.key === "Q") && thief.state === "jailed" && gameState === "PLAYING") {
+        thief.jailEscapeCount++;
+        thief.speak("탈옥 시도 중... (" + thief.jailEscapeCount + "/5)", 800);
+        if (thief.jailEscapeCount >= 5) {
+          thief.state = "free";
+          thief.x = jailZone.x - 50;
+          thief.y = jailZone.y + 50;
+          thief.vx = -5;
+          thief.speak("탈옥 성공!! 🏃‍♂️💨", 1500);
+        }
+      }
+    });
+    window.addEventListener("keyup", e => keys[e.key] = false);
+
+    // 맵 구역 정의
+    const jailZone = { x: 730, y: 430, w: 150, h: 150 };
+    const exitZone = { x: 20, y: 430, w: 150, h: 150 };
+
+    // 게임 상태 변수
+    let gameState = "READY";
+    let timeLeft = 60;
+    let timerTimer = null;
+    let bullets = [];
+
+    function getDist(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    // 경찰 객체
+    const cop = {
+      x: 120, y: 120,
+      radius: 20,
+      speed: 3.2,
+      stamina: 100,
+      role: "경찰",
+      angle: 0,
+      walkCycle: 0,
+      shootCooldown: 0,
+      speedBoostTimer: 0,
+      speakText: "",
+      speakTimer: 0,
+      speak(msg, duration = 1500) {
+        this.speakText = msg;
+        this.speakTimer = Date.now() + duration;
+      },
+      reset() {
+        this.x = 120;
+        this.y = 120;
+        this.stamina = 100;
+        this.shootCooldown = 0;
+        this.speedBoostTimer = 0;
+        this.speakText = "";
+      }
+    };
+
+    // 도둑 객체 (요청해주신 이미지 그래픽 + 뛰기 애니메이션)
+    const thief = {
+      x: 760, y: 120,
+      radius: 22,
+      vx: 0, vy: 0,
+      accel: 0.6,
+      friction: 0.88,
+      angle: 0,
+      walkCycle: 0,
+      state: "free",
+      stunTimer: 0,
+      gems: 0,
+      jailEscapeCount: 0,
+      speakText: "",
+      speakTimer: 0,
+      speak(msg, duration = 1500) {
+        this.speakText = msg;
+        this.speakTimer = Date.now() + duration;
+      },
+      reset() {
+        this.x = 760;
+        this.y = 120;
+        this.vx = 0;
+        this.vy = 0;
+        this.state = "free";
+        this.stunTimer = 0;
+        this.gems = 0;
+        this.jailEscapeCount = 0;
+        this.speakText = "";
+      }
+    };
+
+    // 시민 1, 2
+    const citizens = [
+      { id: 1, name: "시민1", x: 280, y: 200, radius: 18, color: "#38bdf8", hasGem: true, walkCycle: 0, vx: 1, vy: 0.5, changeTimer: 0, speakText: "", speakTimer: 0 },
+      { id: 2, name: "시민2", x: 600, y: 260, radius: 18, color: "#38bdf8", hasGem: true, walkCycle: 0, vx: -0.8, vy: 1, changeTimer: 0, speakText: "", speakTimer: 0 }
+    ];
+
+    // 구경꾼 1, 2
+    const onlookers = [
+      { id: 1, name: "구경꾼1", x: 380, y: 410, radius: 18, color: "#a855f7", alert: false, reporting: false, walkCycle: 0, vx: 0.7, vy: -0.7, changeTimer: 0, speakText: "", speakTimer: 0 },
+      { id: 2, name: "구경꾼2", x: 540, y: 390, radius: 18, color: "#a855f7", alert: false, reporting: false, walkCycle: 0, vx: -1, vy: -0.5, changeTimer: 0, speakText: "", speakTimer: 0 }
+    ];
+
+    function setSpeech(entity, msg, duration = 1500) {
+      entity.speakText = msg;
+      entity.speakTimer = Date.now() + duration;
+    }
+
+    // 시민 & 구경꾼 자율 배회 AI 이동 함수
+    function updateNPCMovement(npc, speedMult = 1.0) {
+      if (!npc.changeTimer || npc.changeTimer <= 0) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (0.7 + Math.random() * 0.8) * speedMult;
+        npc.vx = Math.cos(angle) * speed;
+        npc.vy = Math.sin(angle) * speed;
+        npc.changeTimer = Math.floor(60 + Math.random() * 120); // 1~3초마다 부드럽게 방향 전환
+      } else {
+        npc.changeTimer--;
+      }
+
+      npc.x += npc.vx;
+      npc.y += npc.vy;
+
+      // 맵 벽면에 닿으면 자연스럽게 튕겨짐
+      const minX = 40, maxX = canvas.width - 40;
+      const minY = 40, maxY = canvas.height - 40;
+
+      if (npc.x < minX) { npc.x = minX; npc.vx *= -1; }
+      if (npc.x > maxX) { npc.x = maxX; npc.vx *= -1; }
+      if (npc.y < minY) { npc.y = minY; npc.vy *= -1; }
+      if (npc.y > maxY) { npc.y = maxY; npc.vy *= -1; }
+
+      const speed = Math.hypot(npc.vx, npc.vy);
+      if (speed > 0.1) {
+        npc.walkCycle += speed * 0.15; // 걷는 애니메이션 바운스
+      }
+    }
+
+    // --- 캐릭터 드로잉 (애니메이션 뛰기) ---
+
+    // 도둑 그리기 (유저가 보낸 복면, 줄무늬, 총 + 다리/팔 뜀박질 애니메이션)
+    function drawThief(t) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      const speed = Math.hypot(t.vx, t.vy);
+      if (speed > 0.3 && t.state === "free") {
+        t.walkCycle += speed * 0.22;
+      }
+      
+      const bounceY = Math.abs(Math.sin(t.walkCycle)) * -6; // 위아래 바운스
+      const tilt = Math.sin(t.walkCycle) * 0.12;          // 몸 좌우 기우뚱
+
+      ctx.translate(0, bounceY);
+      ctx.rotate(tilt);
+
+      if (t.state === "stun") {
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "bold 15px sans-serif";
+        ctx.fillText("💫 기절!", -22, -45);
+      } else if (t.state === "jailed") {
+        ctx.fillStyle = "#ef4444";
+        ctx.font = "bold 13px sans-serif";
+        ctx.fillText(`🔒 탈옥연타 (Q: ${t.jailEscapeCount}/5)`, -45, -45);
+      }
+
+      // 다리 뜀박질 애니메이션
+      const legOffset = Math.sin(t.walkCycle) * 8;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-10 + legOffset, 22, 7, 12);
+      ctx.fillRect(3 - legOffset, 22, 7, 12);
+
+      // 머리 (살구색)
+      ctx.fillStyle = "#fbcfe8";
+      ctx.beginPath();
+      ctx.arc(0, -10, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 머리카락 (검은색)
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, -14, 16, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // 검은 복면 안대
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(-15, -14, 30, 10, 4);
+      ctx.fill();
+
+      // 흰 눈동자
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-6, -9, 2.5, 0, Math.PI * 2);
+      ctx.arc(6, -9, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 줄무늬 몸통
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 17, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 흰색 줄무늬
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-15, 3, 30, 4);
+      ctx.fillRect(-16, 11, 32, 4);
+
+      // 손에 든 권총
+      const armOffset = Math.cos(t.walkCycle) * 3;
+      ctx.save();
+      ctx.translate(armOffset, 0);
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(10, 6, 12, 5);
+      ctx.fillRect(8, 9, 5, 8);
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(16, 4, 3, 3);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 경찰 그리기 (모자, 제복)
+    function drawCop(c) {
+      ctx.save();
+      ctx.translate(c.x, c.y);
+
+      const bounceY = Math.abs(Math.sin(c.walkCycle)) * -4;
+      ctx.translate(0, bounceY);
+
+      // 제복 몸통
+      ctx.fillStyle = "#1d4ed8";
+      ctx.beginPath();
+      ctx.arc(0, 4, 17, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 머리
+      ctx.fillStyle = "#fed7aa";
+      ctx.beginPath();
+      ctx.arc(0, -8, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 경찰 모자
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(-13, -20, 26, 7);
+      ctx.beginPath();
+      ctx.arc(0, -19, 11, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(0, -17, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 눈
+      ctx.fillStyle = "#000";
+      ctx.beginPath();
+      ctx.arc(-4, -8, 1.8, 0, Math.PI * 2);
+      ctx.arc(4, -8, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // 시민 & 구경꾼 그리기
+    function drawNPC(npc, isCitizen = true) {
+      ctx.save();
+      ctx.translate(npc.x, npc.y);
+
+      const bounceY = Math.abs(Math.sin(npc.walkCycle)) * -3;
+      ctx.translate(0, bounceY);
+
+      ctx.fillStyle = npc.color;
+      ctx.beginPath();
+      ctx.arc(0, 4, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fed7aa";
+      ctx.beginPath();
+      ctx.arc(0, -7, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isCitizen) {
+        if (npc.hasGem) {
+          ctx.font = "14px sans-serif";
+          ctx.fillText("💎", -7, -22);
+        }
+      } else {
+        if (npc.alert) {
+          ctx.fillStyle = "#ef4444";
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText("❗", -4, -22);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // 말풍선 드로잉
+    function drawSpeechBubble(x, y, text) {
+      if (!text || Date.now() > text.expire) return;
+      ctx.save();
+      ctx.font = "bold 12px Pretendard, sans-serif";
+      const metrics = ctx.measureText(text.msg);
+      const padding = 6;
+      const w = metrics.width + padding * 2;
+      const h = 22;
+      const bx = x - w / 2;
+      const by = y - 48;
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x - 4, by + h);
+      ctx.lineTo(x, by + h + 5);
+      ctx.lineTo(x + 4, by + h);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(text.msg, bx + padding, by + 15);
+      ctx.restore();
+    }
+
+    // --- 게임 루프 업데이트 ---
+    function update() {
+      if (gameState !== "PLAYING") return;
+
+      // 1. 경찰 이동
+      let copSpeed = cop.speed;
+      let isMoving = false;
+      if (keys["Shift"] || keys["shift"]) {
+        if (cop.stamina > 0) {
+          copSpeed *= 1.6;
+          cop.stamina = Math.max(0, cop.stamina - 0.4);
+        }
+      } else {
+        cop.stamina = Math.min(100, cop.stamina + 0.2);
+      }
+
+      if (keys["w"] || keys["W"]) { cop.y -= copSpeed; isMoving = true; }
+      if (keys["s"] || keys["S"]) { cop.y += copSpeed; isMoving = true; }
+      if (keys["a"] || keys["A"]) { cop.x -= copSpeed; isMoving = true; }
+      if (keys["d"] || keys["D"]) { cop.x += copSpeed; isMoving = true; }
+
+      if (isMoving) cop.walkCycle += 0.2;
+
+      cop.x = Math.max(cop.radius, Math.min(canvas.width - cop.radius, cop.x));
+      cop.y = Math.max(cop.radius, Math.min(canvas.height - cop.radius, cop.y));
+
+      // 총 쏘기
+      if (cop.shootCooldown > 0) cop.shootCooldown--;
+      if (keys[" "] && cop.shootCooldown <= 0) {
+        const angle = Math.atan2(thief.y - cop.y, thief.x - cop.x);
+        bullets.push({
+          x: cop.x,
+          y: cop.y,
+          vx: Math.cos(angle) * 10,
+          vy: Math.sin(angle) * 10,
+          life: 60
+        });
+        cop.shootCooldown = 25;
+        cop.speak("탕! 🔫", 800);
+      }
+
+      // 2. 도둑 관성 이동 및 보석 규칙 검사
+      if (thief.state === "stun") {
+        if (Date.now() > thief.stunTimer) {
+          thief.state = "free";
+          thief.speak("정신을 차렸다!", 1000);
+        }
+      } else if (thief.state === "free") {
+        if (keys["ArrowUp"]) thief.vy -= thief.accel;
+        if (keys["ArrowDown"]) thief.vy += thief.accel;
+        if (keys["ArrowLeft"]) thief.vx -= thief.accel;
+        if (keys["ArrowRight"]) thief.vx += thief.accel;
+
+        thief.vx *= thief.friction;
+        thief.vy *= thief.friction;
+
+        thief.x += thief.vx;
+        thief.y += thief.vy;
+
+        if (thief.x < thief.radius) { thief.x = thief.radius; thief.vx *= -0.5; }
+        if (thief.x > canvas.width - thief.radius) { thief.x = canvas.width - thief.radius; thief.vx *= -0.5; }
+        if (thief.y < thief.radius) { thief.y = thief.radius; thief.vy *= -0.5; }
+        if (thief.y > canvas.height - thief.radius) { thief.y = canvas.height - thief.radius; thief.vy *= -0.5; }
+
+        // 보석 훔치기
+        if (keys["e"] || keys["E"]) {
+          citizens.forEach(c => {
+            if (c.hasGem && getDist(thief, c) < 40) {
+              c.hasGem = false;
+              thief.gems += 1;
+              thief.speak("보석 훔치기 성공! 💎", 1200);
+              setSpeech(c, "앗! 내 보석!! 😭", 2000);
+              gemCountEl.textContent = `💎 ${thief.gems} / 2`;
+
+              // 구경꾼 목격 시 경찰 신고 모드 발동
+              onlookers.forEach(o => {
+                if (getDist(o, thief) < 180) {
+                  o.reporting = true;
+                  setSpeech(o, "📢 신고하러 가는 중!", 10000);
+                }
+              });
+            }
+          });
+        }
+      // 1. 경찰 이동
+      let copSpeed = cop.speed;
+      if (Date.now() < cop.speedBoostTimer) {
+        copSpeed *= 1.4; // 신고 접수 시 3초간 속도 40% 증가
+      }
+      let isMoving = false;
+      if (keys["Shift"] || keys["shift"]) {
+        if (cop.stamina > 0) {
+          copSpeed *= 1.6;
+          cop.stamina = Math.max(0, cop.stamina - 0.4);
+        }
+      } else {
+        cop.stamina = Math.min(100, cop.stamina + 0.2);
+      }
+        } else {
+          // 보석 훔치기 전 경찰과 접촉 시 안내
+          if (getDist(cop, thief) < cop.radius + thief.radius + 5) {
+            cop.speak("아직 범죄 증거가 없다!", 800);
+            thief.speak("난 아직 보석 안 훔쳤어~", 800);
+          }
+        }
+
+        // 도둑 승리 조건 (보석 2개 + 탈출구 도달)
+        if (thief.gems >= 2 &&
+            thief.x > exitZone.x && thief.x < exitZone.x + exitZone.w &&
+            thief.y > exitZone.y && thief.y < exitZone.y + exitZone.h) {
+          endGame("THIEF_WIN", "🏆 도둑 승리!", "보석 2개를 무사히 훔쳐 탈출했습니다!");
+        }
+
+      } else if (thief.state === "caught") {
+        thief.x = cop.x + 20;
+        thief.y = cop.y + 20;
+        thief.vx = 0;
+        thief.vy = 0;
+
+        if (cop.x > jailZone.x && cop.x < jailZone.x + jailZone.w &&
+            cop.y > jailZone.y && cop.y < jailZone.y + jailZone.h) {
+          
+          // 남은 시간이 3초 이하일 때는 경찰 즉시 승리!
+          if (timeLeft <= 3) {
+            endGame("COP_WIN", "👮‍♂️ 경찰 승리!", "남은 시간 3초 이내에 도둑을 완벽하게 가두었습니다!");
+          } else {
+            // 남은 시간이 3초 초과일 때는 바로 종료되지 않고 감옥에 갇힘 (Q키 연타 탈옥 가능)
+            thief.state = "jailed";
+            thief.x = jailZone.x + jailZone.w / 2;
+            thief.y = jailZone.y + jailZone.h / 2;
+            thief.jailEscapeCount = 0;
+            cop.speak("감옥에 가두었다! 탈옥을 막아라!", 2000);
+            thief.speak("Q키 5번 연타해서 탈옥해!", 2500);
+      // 4. 시민 및 구경꾼 배회 AI & 신고 시스템
+      citizens.forEach(c => {
+        updateNPCMovement(c, 1.0);
+      });
+
+      onlookers.forEach(o => {
+        if (o.reporting) {
+          // 보석 절도를 목격한 구경꾼이 머리에 멘트를 띄우고 경찰에게 빠르게 달려감
+          const angle = Math.atan2(cop.y - o.y, cop.x - o.x);
+          o.vx = Math.cos(angle) * 2.2;
+          o.vy = Math.sin(angle) * 2.2;
+          o.x += o.vx;
+          o.y += o.vy;
+          o.walkCycle += 0.3;
+          o.speakText = "📢 신고하러 가는 중!";
+          o.speakTimer = Date.now() + 1000;
+
+          // 경찰관에게 도착 시 신고 완료 및 경찰 속도 버프
+          if (getDist(o, cop) < 35) {
+            o.reporting = false;
+            cop.speedBoostTimer = Date.now() + 3000;
+            cop.speak("🚨 신고 접수! 추격 속도 증가!", 2000);
+            setSpeech(o, "신고 완료했습니다!", 1500);
+          }
+        } else {
+          updateNPCMovement(o, 1.2);
+
+          if (getDist(o, thief) < 100 && thief.gems > 0 && thief.state === "free") {
+            if (!o.alert) {
+              o.alert = true;
+              setSpeech(o, "📢 도둑이야!! 경찰관님!", 1500);
+            }
+          } else {
+            o.alert = false;
+          }
+        }
+      });
+    }
+
+    // --- 렌더링 ---
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 바닥 타일
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // 탈출구 (좌하단)
+      ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 3;
+      ctx.fillRect(exitZone.x, exitZone.y, exitZone.w, exitZone.h);
+      ctx.strokeRect(exitZone.x, exitZone.y, exitZone.w, exitZone.h);
+      ctx.fillStyle = "#10b981";
+      ctx.font = "bold 16px Pretendard, sans-serif";
+      ctx.fillText("🚪 탈출구", exitZone.x + 35, exitZone.y + 80);
+
+      // 감옥 (우하단)
+      ctx.fillStyle = "rgba(239, 68, 68, 0.15)";
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3;
+      ctx.fillRect(jailZone.x, jailZone.y, jailZone.w, jailZone.h);
+      ctx.strokeRect(jailZone.x, jailZone.y, jailZone.w, jailZone.h);
+
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      for (let lx = jailZone.x + 20; lx < jailZone.x + jailZone.w; lx += 20) {
+        ctx.beginPath();
+        ctx.moveTo(lx, jailZone.y);
+        ctx.lineTo(lx, jailZone.y + jailZone.h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "bold 16px Pretendard, sans-serif";
+      ctx.fillText("⛓️ 감옥", jailZone.x + 45, jailZone.y + 80);
+
+      // 총알
+      ctx.fillStyle = "#fbbf24";
+      bullets.forEach(b => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 6명의 캐릭터 모두 출력 (구경꾼1·2, 시민1·2, 경찰, 도둑)
+      onlookers.forEach(o => {
+        drawNPC(o, false);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(o.name, o.x - 18, o.y + 24);
+      });
+
+      citizens.forEach(c => {
+        drawNPC(c, true);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(c.name, c.x - 15, c.y + 24);
+      });
+
+      drawCop(cop);
+      ctx.fillStyle = "#60a5fa";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("👮 경찰", cop.x - 18, cop.y + 26);
+
+      drawThief(thief);
+      ctx.fillStyle = thief.gems > 0 ? "#f87171" : "#4ade80";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(`🦹 도둑 (${thief.gems > 0 ? "수배중" : "무죄"})`, thief.x - 28, thief.y + 26);
+
+      // 말풍선
+      drawSpeechBubble(cop.x, cop.y, { msg: cop.speakText, expire: cop.speakTimer });
+      drawSpeechBubble(thief.x, thief.y, { msg: thief.speakText, expire: thief.speakTimer });
+      citizens.forEach(c => drawSpeechBubble(c.x, c.y, { msg: c.speakText, expire: c.speakTimer }));
+      onlookers.forEach(o => drawSpeechBubble(o.x, o.y, { msg: o.speakText, expire: o.speakTimer }));
+
+      // 경찰 스태미너 바
+      ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+      ctx.fillRect(cop.x - 20, cop.y + 32, 40, 5);
+      ctx.fillStyle = cop.stamina > 30 ? "#3b82f6" : "#ef4444";
+      ctx.fillRect(cop.x - 20, cop.y + 32, (cop.stamina / 100) * 40, 5);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function startGame() {
+      gameState = "PLAYING";
+      timeLeft = 60;
+      gemCountEl.textContent = "💎 0 / 2";
+      timerTextEl.textContent = "60초";
+      
+      cop.reset();
+      thief.reset();
+      citizens[0].hasGem = true;
+      citizens[1].hasGem = true;
+
+      overlay.classList.add("hidden");
+
+      if (timerTimer) clearInterval(timerTimer);
+      timerTimer = setInterval(() => {
+        if (gameState === "PLAYING") {
+          timeLeft--;
+          timerTextEl.textContent = `${timeLeft}초`;
+          if (timeLeft <= 0) {
+            // 시간이 끝났을 때 도둑이 감옥에 갇혀있거나 붙잡힌 상태면 경찰 승리!
+            if (thief.state === "jailed" || thief.state === "caught") {
+              endGame("COP_WIN", "👮‍♂️ 경찰 승리!", "도둑이 시간 내에 탈옥하지 못했습니다!");
+            } else {
+              endGame("THIEF_WIN", "🏆 도둑 승리!", "제한시간 동안 잡히지 않고 버텼습니다!");
+            }
+          }
+        }
+      }, 1000);
+    }
+
+    function endGame(winner, title, desc) {
+      gameState = "GAMEOVER";
+      clearInterval(timerTimer);
+
+      overlayIcon.textContent = winner === "COP_WIN" ? "👮‍♂️" : "🦹‍♂️";
+      overlayTitle.textContent = title;
+      overlayDesc.textContent = desc;
+      startBtn.textContent = "🔄 다시 플레이하기";
+
+      overlay.classList.remove("hidden");
+    }
+
+    startBtn.addEventListener("click", startGame);
+
+    loop();
+  </script>
+</body>
+</html>

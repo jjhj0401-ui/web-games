@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>민우의 협동 총싸움 게임 (Minwoo's Co-op Shooter)</title>
+    <!-- Tailwind CSS for clean UI overlays -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1a24;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+        #gameCanvas {
+            display: block;
+            background-color: #2b2b36;
+            cursor: crosshair;
+        }
+        /* Custom animated Blind Overlay */
+        .blind-active {
+            opacity: 1 !important;
+            pointer-events: all !important;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center h-screen w-screen relative select-none">
+
+    <!-- Top HUD Bar -->
+    <div class="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none z-10">
+        <!-- Player Status -->
+        <div class="bg-gray-900/80 backdrop-blur border border-gray-700 p-3 rounded-xl flex items-center gap-4 text-white shadow-lg">
+            <div>
+                <div class="text-xs text-blue-400 font-bold uppercase tracking-wider">플레이어 (나) - [화살표키]</div>
+                <div class="w-32 bg-gray-700 h-3 rounded-full overflow-hidden mt-1">
+                    <div id="playerHpBar" class="bg-blue-500 h-full w-full transition-all duration-200"></div>
+                </div>
+            </div>
+            <div>
+                <div class="text-xs text-emerald-400 font-bold uppercase tracking-wider">친구 1 (자동 회피 & 서포트 AI)</div>
+                <div class="w-32 bg-gray-700 h-3 rounded-full overflow-hidden mt-1">
+                    <div id="friendHpBar" class="bg-emerald-500 h-full w-full transition-all duration-200"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stage & Enemy Count -->
+        <div class="bg-gray-900/80 backdrop-blur border border-gray-700 px-6 py-2 rounded-xl text-center text-white shadow-lg">
+            <div id="stageBadge" class="text-lg font-extrabold text-amber-400">STAGE 1</div>
+            <div class="text-xs text-gray-400 mt-0.5" id="targetInfoText">남은 적: <span id="enemyCountText" class="text-red-400 font-bold">10</span>명</div>
+        </div>
+
+        <!-- Boss Status Bar (Hidden until Boss Spawns) -->
+        <div id="bossHpContainer" class="bg-gray-900/80 backdrop-blur border border-purple-500 p-3 rounded-xl text-white shadow-lg hidden min-w-[200px]">
+            <div class="text-xs text-purple-400 font-bold uppercase tracking-wider flex justify-between">
+                <span>STAGE 3 BOSS (방해자)</span>
+                <span id="bossHpPercent">100%</span>
+            </div>
+            <div class="w-full bg-gray-700 h-3 rounded-full overflow-hidden mt-1">
+                <div id="bossHpBar" class="bg-purple-500 h-full w-full transition-all duration-200"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen Blind Overlay (Triggered by Purple Disturber Boss) -->
+    <div id="blindOverlay" class="absolute inset-0 bg-black opacity-0 pointer-events-none transition-opacity duration-300 flex flex-col items-center justify-center z-20">
+        <div class="text-purple-400 font-black text-3xl tracking-widest animate-pulse">! 방해자에 의해 시야가 가려짐 !</div>
+        <p class="text-gray-400 text-sm mt-2">2초 후 시야가 회복됩니다...</p>
+    </div>
+
+    <!-- Modal Dialogs (Stage Transition, Game Over, Game Clear) -->
+    <div id="modalOverlay" class="absolute inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-30 hidden">
+        
+        <!-- Stage Transition Dialog -->
+        <div id="stageModal" class="bg-gray-900 border border-amber-500/50 p-8 rounded-2xl max-w-md w-full text-center shadow-2xl hidden">
+            <div id="stageClearTitle" class="text-amber-400 text-3xl font-black mb-2">STAGE 1 클리어!</div>
+            <p id="stageClearDesc" class="text-gray-300 mb-6">다음 단계로 이동합니다.</p>
+            <button id="nextStageBtn" class="bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold py-3 px-8 rounded-xl transition duration-200 shadow-lg transform active:scale-95">
+                다음 단계 시작하기
+            </button>
+        </div>
+
+        <!-- Victory Dialog -->
+        <div id="victoryModal" class="bg-gray-900 border border-emerald-500/50 p-8 rounded-2xl max-w-md w-full text-center shadow-2xl hidden">
+            <div class="text-emerald-400 text-4xl font-black mb-2">🏆 최종 승리!</div>
+            <p class="text-gray-300 mb-6">축하합니다! 친구1과 합을 맞춰 3단계 방해자 보스까지 모두 물리쳤습니다!</p>
+            <button onclick="restartGame()" class="bg-emerald-500 hover:bg-emerald-600 text-gray-950 font-bold py-3 px-8 rounded-xl transition duration-200 shadow-lg transform active:scale-95">
+                다시 시작하기
+            </button>
+        </div>
+
+        <!-- Game Over Dialog -->
+        <div id="gameOverModal" class="bg-gray-900 border border-red-500/50 p-8 rounded-2xl max-w-md w-full text-center shadow-2xl hidden">
+            <div class="text-red-500 text-4xl font-black mb-2">💀 GAME OVER</div>
+            <p class="text-gray-300 mb-6">나와 친구1이 모두 쓰러졌습니다...</p>
+            <button onclick="restartGame()" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-8 rounded-xl transition duration-200 shadow-lg transform active:scale-95">
+                다시 도전에 나서기
+            </button>
+        </div>
+    </div>
+
+    <!-- Controls & Game Canvas Area -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Instructions Banner at bottom -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-gray-900/80 border border-gray-800 text-gray-300 text-xs px-5 py-2 rounded-full pointer-events-none flex gap-4 z-10 shadow-lg">
+        <span>🎮 <b>내 이동:</b> 화살표 키 (▲▼◀▶)</span>
+        <span>🎯 <b>자동 조준 사격:</b> 마우스 클릭 (대기 0.5초)</span>
+        <span>🤖 <b>친구1:</b> 회피 최우선 + 천천히 따라오기</span>
+        <span>✨ <b>부활:</b> 부유하는 영혼 접촉</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI References
+        const playerHpBar = document.getElementById('playerHpBar');
+        const friendHpBar = document.getElementById('friendHpBar');
+        const stageBadge = document.getElementById('stageBadge');
+        const enemyCountText = document.getElementById('enemyCountText');
+        const bossHpContainer = document.getElementById('bossHpContainer');
+        const bossHpBar = document.getElementById('bossHpBar');
+        const bossHpPercent = document.getElementById('bossHpPercent');
+        const blindOverlay = document.getElementById('blindOverlay');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const stageModal = document.getElementById('stageModal');
+        const victoryModal = document.getElementById('victoryModal');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const nextStageBtn = document.getElementById('nextStageBtn');
+        const stageClearTitle = document.getElementById('stageClearTitle');
+        const stageClearDesc = document.getElementById('stageClearDesc');
+
+        // State Variables
+        let currentStage = 1;
+        let isGamePaused = false;
+        let isBossSpawned = false;
+        let bossSkill50Triggered = false;
+
+        // Key states (Arrow keys)
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let bullets = [];
+        let enemies = [];
+        let floatingDead = [];
+        let boss = null;
+
+        class Character {
+            constructor(x, y, radius, color, hp, isPlayer = false, isFriend = false, isBoss = false) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.maxHp = hp;
+                this.hp = hp;
+                this.speed = isBoss ? 3.6 : 3.2;
+                this.isPlayer = isPlayer;
+                this.isFriend = isFriend;
+                this.isBoss = isBoss;
+                this.isDead = false;
+                this.lastShotTime = 0;
+                this.bulletDamage = isBoss ? 20 : 10;
+                this.cooldownDuration = isPlayer ? 500 : 1000; // 0.5 sec for Player
+            }
+
+            draw() {
+                if (this.isDead) return;
+                ctx.save();
+
+                // Player Cooldown Timer Display (Floating text over head)
+                if (this.isPlayer) {
+                    const now = Date.now();
+                    const elapsed = now - this.lastShotTime;
+                    const remainingSeconds = Math.max(0, (this.cooldownDuration - elapsed) / 1000);
+
+                    ctx.font = 'bold 12px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+
+                    if (remainingSeconds > 0) {
+                        ctx.fillStyle = '#f87171'; // Red text
+                        ctx.fillText(`대기: ${remainingSeconds.toFixed(1)}초`, this.x, this.y - this.radius - 10);
+                    } else {
+                        ctx.fillStyle = '#6ee7b7'; // Green READY status
+                        ctx.fillText('READY (발사가능)', this.x, this.y - this.radius - 10);
+                    }
+                }
+
+                // Character Circle Body
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = this.isBoss ? '#f3e8ff' : '#ffffff';
+                ctx.stroke();
+
+                if (this.isBoss) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius + 8, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+
+                // Inner core dot
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.35, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class FloatingDeadSoul {
+            constructor(x, y, originalCharacter) {
+                this.x = x;
+                this.y = y;
+                this.radius = originalCharacter.radius;
+                this.color = originalCharacter.color;
+                this.originalCharacter = originalCharacter;
+                this.floatSpeed = 0.8;
+            }
+
+            update() {
+                this.y -= this.floatSpeed;
+                // Boundary lock floating soul inside screen vertically
+                if (this.y < this.radius + 50) {
+                    this.y = this.radius + 50;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = 0.85;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y - this.radius - 6, 8, 0, Math.PI * 2);
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('닿으면 부활!', this.x, this.y + this.radius + 14);
+                ctx.restore();
+            }
+        }
+
+        class Bullet {
+            constructor(x, y, dirX, dirY, isFriendly, damage = 10) {
+                this.x = x;
+                this.y = y;
+                this.speed = 9;
+                this.vx = dirX * this.speed;
+                this.vy = dirY * this.speed;
+                this.radius = 4;
+                this.isFriendly = isFriendly;
+                this.damage = damage;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.isFriendly ? '#fde047' : '#ef4444';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        let player, friend;
+
+        // Screen Constraint Helper (Keep inside canvas)
+        function clampToScreen(char) {
+            if (!char) return;
+            char.x = Math.max(char.radius, Math.min(canvas.width - char.radius, char.x));
+            char.y = Math.max(char.radius, Math.min(canvas.height - char.radius, char.y));
+        }
+
+        function initGame() {
+            currentStage = 1;
+            bullets = [];
+            enemies = [];
+            floatingDead = [];
+            boss = null;
+            isGamePaused = false;
+            isBossSpawned = false;
+            bossSkill50Triggered = false;
+
+            // Player 1 and Friend 1 max HP increased by 50% (100 -> 150)
+            player = new Character(150, canvas.height / 2, 18, '#3b82f6', 150, true, false);
+            friend = new Character(150, canvas.height / 2 + 60, 18, '#10b981', 150, false, true);
+
+            spawnEnemiesForStage(currentStage);
+            updateUI();
+            hideModals();
+        }
+
+        function spawnEnemiesForStage(stage) {
+            enemies = [];
+            boss = null;
+            isBossSpawned = false;
+            bossHpContainer.classList.add('hidden');
+
+            let count = 10;
+            if (stage === 2) count = 15;
+            if (stage === 3) count = 10; // Stage 3 Option A (10 enemies first)
+
+            for (let i = 0; i < count; i++) {
+                const spawnX = canvas.width / 2 + Math.random() * (canvas.width / 2 - 100);
+                const spawnY = 100 + Math.random() * (canvas.height - 200);
+                const enemy = new Character(spawnX, spawnY, 16, '#ef4444', 40);
+                enemy.speed = 1.8;
+                clampToScreen(enemy);
+                enemies.push(enemy);
+            }
+        }
+
+        function spawnBoss() {
+            isBossSpawned = true;
+            boss = new Character(canvas.width - 150, canvas.height / 2, 36, '#a855f7', 200, false, false, true);
+            clampToScreen(boss);
+            bossHpContainer.classList.remove('hidden');
+            updateUI();
+
+            // Skill Trigger: 3 seconds after spawn
+            setTimeout(() => {
+                if (boss && !boss.isDead) {
+                    triggerBlindSkill();
+                }
+            }, 3000);
+        }
+
+        function triggerBlindSkill() {
+            blindOverlay.classList.add('blind-active');
+            setTimeout(() => {
+                blindOverlay.classList.remove('blind-active');
+            }, 2000);
+        }
+
+        // Key Controls
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key) || keys.hasOwnProperty(e.code)) {
+                keys[e.key] = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key) || keys.hasOwnProperty(e.code)) {
+                keys[e.key] = false;
+            }
+        });
+
+        // Click to shoot (0.5 second cooldown & closest enemy auto-aim)
+        window.addEventListener('mousedown', () => {
+            if (player.isDead || isGamePaused) return;
+
+            const now = Date.now();
+            if (now - player.lastShotTime < player.cooldownDuration) {
+                return; // Cooldown active
+            }
+
+            // Find closest active enemy or Boss
+            let closestTarget = boss && !boss.isDead ? boss : null;
+            let minDist = Infinity;
+
+            enemies.forEach(e => {
+                const d = Math.hypot(e.x - player.x, e.y - player.y);
+                if (d < minDist) {
+                    minDist = d;
+                    closestTarget = e;
+                }
+            });
+
+            // Do not fire if no active targets exist
+            if (!closestTarget) return;
+
+            const dx = closestTarget.x - player.x;
+            const dy = closestTarget.y - player.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 0) {
+                bullets.push(new Bullet(player.x, player.y, dx / dist, dy / dist, true, 25));
+                player.lastShotTime = now;
+            }
+        });
+
+        // Friend 1 AI Logic (Priority: 1. Dodge Bullets -> 2. Revive Player -> 3. Follow Player Slowly -> 4. Attack)
+        function updateFriendAI() {
+            if (friend.isDead) return;
+
+            // Priority 1: DODGE ENEMY BULLETS FIRST
+            let incomingBullet = null;
+            let minBdist = 130;
+            bullets.forEach(b => {
+                if (!b.isFriendly) {
+                    const d = Math.hypot(b.x - friend.x, b.y - friend.y);
+                    if (d < minBdist) {
+                        minBdist = d;
+                        incomingBullet = b;
+                    }
+                }
+            });
+
+            if (incomingBullet) {
+                // Perpendicular evasive maneuver
+                const dodgeX = -incomingBullet.vy;
+                const dodgeY = incomingBullet.vx;
+                const dLen = Math.hypot(dodgeX, dodgeY) || 1;
+                friend.x += (dodgeX / dLen) * friend.speed;
+                friend.y += (dodgeY / dLen) * friend.speed;
+                clampToScreen(friend);
+                return; // Dodge takes complete priority
+            }
+
+            // Priority 2: REVIVE PLAYER IF DEAD
+            const deadPlayerSoul = floatingDead.find(s => s.originalCharacter.isPlayer);
+            if (deadPlayerSoul) {
+                const dx = deadPlayerSoul.x - friend.x;
+                const dy = deadPlayerSoul.y - friend.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0) {
+                    friend.x += (dx / dist) * friend.speed;
+                    friend.y += (dy / dist) * friend.speed;
+                }
+                clampToScreen(friend);
+                return;
+            }
+
+            // Priority 3: SLOWLY FOLLOW PLAYER (Stay nearby)
+            if (!player.isDead) {
+                const distToPlayer = Math.hypot(player.x - friend.x, player.y - friend.y);
+                const targetDistance = 110;
+                if (distToPlayer > targetDistance) {
+                    const dx = player.x - friend.x;
+                    const dy = player.y - friend.y;
+                    // Move slowly (0.45x speed) towards player
+                    friend.x += (dx / distToPlayer) * (friend.speed * 0.45);
+                    friend.y += (dy / distToPlayer) * (friend.speed * 0.45);
+                }
+            }
+
+            // Priority 4: ATTACK CLOSEST ENEMY IF SAFE
+            let target = boss && !boss.isDead ? boss : null;
+            if (!target && enemies.length > 0) {
+                let minDist = Infinity;
+                enemies.forEach(e => {
+                    const d = Math.hypot(e.x - friend.x, e.y - friend.y);
+                    if (d < minDist) { minDist = d; target = e; }
+                });
+            }
+
+            if (target) {
+                const dx = target.x - friend.x;
+                const dy = target.y - friend.y;
+                const dist = Math.hypot(dx, dy);
+
+                const now = Date.now();
+                if (now - friend.lastShotTime > 600) {
+                    bullets.push(new Bullet(friend.x, friend.y, dx / dist, dy / dist, true, 15));
+                    friend.lastShotTime = now;
+                }
+            }
+
+            clampToScreen(friend);
+        }
+
+        function updateEnemyAI(enemy) {
+            let target = null;
+            let minDist = Infinity;
+
+            if (!player.isDead) {
+                const d = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (d < minDist) { minDist = d; target = player; }
+            }
+            if (!friend.isDead) {
+                const d = Math.hypot(friend.x - enemy.x, friend.y - enemy.y);
+                if (d < minDist) { minDist = d; target = friend; }
+            }
+
+            if (target) {
+                const dx = target.x - enemy.x;
+                const dy = target.y - enemy.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0) {
+                    enemy.x += (dx / dist) * enemy.speed;
+                    enemy.y += (dy / dist) * enemy.speed;
+                }
+
+                const now = Date.now();
+                const shotInterval = enemy.isBoss ? 650 : 1300;
+                if (now - enemy.lastShotTime > shotInterval) {
+                    bullets.push(new Bullet(enemy.x, enemy.y, dx / dist, dy / dist, false, enemy.bulletDamage));
+                    enemy.lastShotTime = now;
+                }
+            }
+
+            clampToScreen(enemy);
+        }
+
+        function handleCharacterDeath(char) {
+            char.isDead = true;
+            char.hp = 0;
+            floatingDead.push(new FloatingDeadSoul(char.x, char.y, char));
+
+            if (player.isDead && friend.isDead) {
+                triggerGameOver();
+            }
+        }
+
+        function handleRevival(soulIndex) {
+            const soul = floatingDead[soulIndex];
+            const original = soul.originalCharacter;
+
+            original.isDead = false;
+            original.hp = Math.floor(original.maxHp * 0.6);
+            original.x = soul.x;
+            original.y = soul.y;
+
+            floatingDead.splice(soulIndex, 1);
+            updateUI();
+        }
+
+        function updateUI() {
+            playerHpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+            friendHpBar.style.width = `${Math.max(0, (friend.hp / friend.maxHp) * 100)}%`;
+            enemyCountText.textContent = enemies.length;
+            stageBadge.textContent = `STAGE ${currentStage}`;
+
+            if (boss && !boss.isDead) {
+                const bossPct = Math.max(0, Math.floor((boss.hp / boss.maxHp) * 100));
+                bossHpBar.style.width = `${bossPct}%`;
+                bossHpPercent.textContent = `${bossPct}%`;
+            }
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (!isGamePaused) {
+                // Player Arrow Key Movement
+                if (!player.isDead) {
+                    if (keys.ArrowUp) player.y -= player.speed;
+                    if (keys.ArrowDown) player.y += player.speed;
+                    if (keys.ArrowLeft) player.x -= player.speed;
+                    if (keys.ArrowRight) player.x += player.speed;
+                    clampToScreen(player);
+                }
+
+                // Friend AI
+                updateFriendAI();
+
+                // Bullets
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    const b = bullets[i];
+                    b.update();
+
+                    if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                        bullets.splice(i, 1);
+                        continue;
+                    }
+
+                    if (b.isFriendly) {
+                        for (let j = enemies.length - 1; j >= 0; j--) {
+                            const e = enemies[j];
+                            if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
+                                e.hp -= b.damage;
+                                bullets.splice(i, 1);
+                                if (e.hp <= 0) {
+                                    enemies.splice(j, 1);
+                                    updateUI();
+                                    checkProgress();
+                                }
+                                break;
+                            }
+                        }
+
+                        if (boss && !boss.isDead && Math.hypot(b.x - boss.x, b.y - boss.y) < b.radius + boss.radius) {
+                            boss.hp -= b.damage;
+                            bullets.splice(i, 1);
+                            updateUI();
+
+                            if (boss.hp <= boss.maxHp * 0.5 && !bossSkill50Triggered) {
+                                bossSkill50Triggered = true;
+                                triggerBlindSkill();
+                            }
+
+                            if (boss.hp <= 0) {
+                                boss.isDead = true;
+                                bossHpContainer.classList.add('hidden');
+                                showModal('victoryModal');
+                                isGamePaused = true;
+                            }
+                        }
+                    } else {
+                        if (!player.isDead && Math.hypot(b.x - player.x, b.y - player.y) < b.radius + player.radius) {
+                            player.hp -= b.damage;
+                            bullets.splice(i, 1);
+                            if (player.hp <= 0) handleCharacterDeath(player);
+                            updateUI();
+                            continue;
+                        }
+
+                        if (!friend.isDead && Math.hypot(b.x - friend.x, b.y - friend.y) < b.radius + friend.radius) {
+                            friend.hp -= b.damage;
+                            bullets.splice(i, 1);
+                            if (friend.hp <= 0) handleCharacterDeath(friend);
+                            updateUI();
+                            continue;
+                        }
+                    }
+                }
+
+                // Enemies & Boss
+                enemies.forEach(e => updateEnemyAI(e));
+                if (boss && !boss.isDead) updateEnemyAI(boss);
+
+                // Revival Check
+                for (let i = floatingDead.length - 1; i >= 0; i--) {
+                    const soul = floatingDead[i];
+                    soul.update();
+
+                    if (!player.isDead && Math.hypot(player.x - soul.x, player.y - soul.y) < player.radius + soul.radius) {
+                        handleRevival(i);
+                        continue;
+                    }
+                    if (!friend.isDead && Math.hypot(friend.x - soul.x, friend.y - soul.y) < friend.radius + soul.radius) {
+                        handleRevival(i);
+                        continue;
+                    }
+                }
+            }
+
+            // Rendering
+            if (!player.isDead) player.draw();
+            if (!friend.isDead) friend.draw();
+            enemies.forEach(e => e.draw());
+            if (boss && !boss.isDead) boss.draw();
+            bullets.forEach(b => b.draw());
+            floatingDead.forEach(s => s.draw());
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function checkProgress() {
+            if (enemies.length === 0) {
+                if (currentStage === 1) {
+                    isGamePaused = true;
+                    stageClearTitle.textContent = "STAGE 1 클리어!";
+                    stageClearDesc.textContent = "2단계는 더 많은 적(15마리)이 등장합니다! (체력이 가득 채워집니다)";
+                    showModal('stageModal');
+                } else if (currentStage === 2) {
+                    isGamePaused = true;
+                    stageClearTitle.textContent = "STAGE 2 클리어!";
+                    stageClearDesc.textContent = "마지막 3단계! 일반 적 10마리를 먼저 물리치면 보스가 등장합니다! (체력이 가득 채워집니다)";
+                    showModal('stageModal');
+                } else if (currentStage === 3 && !isBossSpawned) {
+                    spawnBoss();
+                }
+            }
+        }
+
+        nextStageBtn.addEventListener('click', () => {
+            currentStage++;
+
+            // 다음 단계 진입 시 나와 친구1 체력 100% 회복 및 자동 부활
+            player.isDead = false;
+            player.hp = player.maxHp;
+            friend.isDead = false;
+            friend.hp = friend.maxHp;
+            floatingDead = [];
+
+            spawnEnemiesForStage(currentStage);
+            hideModals();
+            isGamePaused = false;
+            updateUI();
+        });
+
+        function triggerGameOver() {
+            showModal('gameOverModal');
+            isGamePaused = true;
+        }
+
+        function showModal(modalId) {
+            modalOverlay.classList.remove('hidden');
+            stageModal.classList.add('hidden');
+            victoryModal.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+
+            const targetModal = document.getElementById(modalId);
+            if (targetModal) targetModal.classList.remove('hidden');
+        }
+
+        function hideModals() {
+            modalOverlay.classList.add('hidden');
+            stageModal.classList.add('hidden');
+            victoryModal.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        window.onload = function () {
+            initGame();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>밝은 파스텔 하늘색 핀볼 레이스</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Matter.js Physics Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <!-- Canvas Confetti for Celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@700;800&display=swap');
+        
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #f0f9ff 100%);
+            color: #0f172a;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Bright Soft Glassmorphism Container */
+        .sky-glass-box {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(125, 211, 252, 0.8);
+            box-shadow: 0 10px 25px -5px rgba(14, 165, 233, 0.15);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #e0f2fe;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #38bdf8;
+            border-radius: 4px;
+        }
+
+        .btn-press {
+            transition: all 0.12s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+
+        canvas {
+            display: block;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-between p-2 md:p-3 relative">
+
+    <!-- Top Bar: Map, Spectate & Info Controls -->
+    <header class="w-full max-w-5xl flex flex-wrap justify-between items-center px-4 py-2.5 sky-glass-box rounded-2xl z-20 gap-2">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-sky-400 text-white flex items-center justify-center font-bold text-xl shadow-md shadow-sky-300">
+                <i class="fa-solid fa-cloud-sun text-yellow-200 animate-bounce"></i>
+            </div>
+            <div>
+                <h1 class="text-base md:text-lg font-bold tracking-wide text-sky-900 flex items-center gap-2">
+                    파스텔 하늘색 핀볼 레이스 <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-200 text-sky-800 font-bold border border-sky-300">10개 서킷 맵</span>
+                </h1>
+                <p class="text-[11px] text-sky-600 font-sans font-bold">원하는 공을 터치/클릭하거나 드롭다운으로 카메라를 밀착 관전하세요!</p>
+            </div>
+        </div>
+
+        <!-- Dropdowns: Map & Spectate Selection -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs md:text-sm">
+            <!-- Spectate Camera Selector -->
+            <div class="flex items-center gap-1.5 bg-sky-100/90 px-2.5 py-1.5 rounded-xl border border-sky-300">
+                <i class="fa-solid fa-video text-sky-600"></i>
+                <select id="spectateSelect" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer">
+                    <option value="lead">🏆 [선두 공 관전]</option>
+                </select>
+            </div>
+
+            <!-- 10 Selectable Long Maps -->
+            <div class="flex items-center gap-1.5 bg-sky-100/90 px-2.5 py-1.5 rounded-xl border border-sky-300">
+                <i class="fa-solid fa-map-location-dot text-sky-600"></i>
+                <select id="mapSelect" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer">
+                    <option value="1">1. S자 파스텔 곡선 코스</option>
+                    <option value="2">2. 2갈림길 캔년 분기 코스</option>
+                    <option value="3">3. 다이아몬드 지그재그 미로</option>
+                    <option value="4">4. 스파이럴 소용돌이 계곡</option>
+                    <option value="5">5. 이중 모래시계 병목 트랙</option>
+                    <option value="6">6. 핀볼 요새 대격전</option>
+                    <option value="7">7. 트윈 슬라롬 슬라이드</option>
+                    <option value="8">8. 카오스 범퍼 서킷</option>
+                    <option value="9">9. 웨이브 물결 바운스</option>
+                    <option value="10">10. 울트라 롱 마라톤 코스</option>
+                </select>
+            </div>
+
+            <!-- Current Speed Status -->
+            <div class="hidden sm:flex items-center gap-1.5 bg-sky-100/90 px-2.5 py-1.5 rounded-xl border border-sky-300">
+                <i class="fa-solid fa-gauge-high text-sky-600"></i>
+                <span class="text-sky-800 font-bold">속도:</span>
+                <strong id="speedText" class="text-sky-950 font-mono font-extrabold">1.0x</strong>
+            </div>
+            
+            <!-- Finish Counter -->
+            <div class="flex items-center gap-1.5 bg-sky-100/90 px-2.5 py-1.5 rounded-xl border border-sky-300">
+                <i class="fa-solid fa-flag-checkered text-sky-600"></i>
+                <span class="text-sky-800 font-bold">골인:</span>
+                <strong id="finishCountText" class="text-sky-950 font-mono font-extrabold">0 / 3</strong>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Canvas & Minimap) -->
+    <main class="relative w-full max-w-5xl flex-1 my-2 flex gap-2 sm:gap-3 justify-center items-center overflow-hidden min-h-0">
+        
+        <!-- Left Minimap Sidebar -->
+        <aside class="w-20 md:w-24 h-full sky-glass-box rounded-2xl relative overflow-hidden flex flex-col items-center p-1.5 shadow-md">
+            <div class="text-[10px] text-sky-800 font-mono tracking-widest uppercase mb-1 flex items-center gap-1 font-extrabold">
+                <i class="fa-solid fa-map text-[9px] text-sky-500"></i> MAP
+            </div>
+            <div class="relative w-full flex-1 rounded-xl overflow-hidden bg-sky-50/90 border border-sky-200">
+                <canvas id="minimapCanvas" class="w-full h-full"></canvas>
+            </div>
+        </aside>
+
+        <!-- Main Viewport Track Canvas -->
+        <section class="relative flex-1 h-full bg-white border-2 border-sky-300 rounded-2xl overflow-hidden shadow-xl flex items-center justify-center">
+            <canvas id="gameCanvas" class="w-full h-full object-contain"></canvas>
+
+            <!-- Notification Toast -->
+            <div id="toast" class="absolute top-4 left-1/2 -translate-x-1/2 bg-sky-500 text-white font-bold px-4 py-2 rounded-xl shadow-lg text-sm transition-all duration-300 transform -translate-y-12 opacity-0 pointer-events-none z-40 flex items-center gap-2 border border-sky-300">
+                <i class="fa-solid fa-circle-info"></i> <span id="toastMsg">알림</span>
+            </div>
+
+            <!-- Victory Podium Modal (TOP 3) -->
+            <div id="resultOverlay" class="absolute inset-0 bg-sky-950/40 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 z-30 hidden transition-opacity duration-300">
+                <div class="w-full max-w-md bg-white border-2 border-sky-300 rounded-3xl p-6 shadow-2xl flex flex-col items-center text-slate-800">
+                    <i class="fa-solid fa-trophy text-6xl text-amber-400 mb-2 animate-bounce"></i>
+                    <h2 class="text-2xl font-bold text-sky-900 mb-1">레이스 종목 완주!</h2>
+                    <p class="text-sky-600 text-xs font-bold mb-4">하단 포켓 구멍을 제일 먼저 통과한 TOP 3 승리자</p>
+                    
+                    <div id="leaderboardList" class="w-full max-h-64 overflow-y-auto custom-scrollbar space-y-2.5 pr-1 mb-5">
+                        <!-- Top 3 Winners Inserted Here -->
+                    </div>
+
+                    <button id="btnRestart" class="btn-press px-8 py-3 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 text-white font-bold rounded-2xl shadow-lg flex items-center gap-2 text-base">
+                        <i class="fa-solid fa-rotate-right"></i> 다시 대결하기
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Bottom Controls Panel -->
+    <footer class="w-full max-w-5xl sky-glass-box rounded-2xl p-3 z-20 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between shadow-lg">
+        
+        <!-- Input Text Box (Comma Separated - Blank by default) -->
+        <div class="flex-1 flex flex-col gap-1.5">
+            <div class="flex justify-between items-center px-1">
+                <label class="text-xs text-sky-900 flex items-center gap-1.5 font-bold">
+                    <i class="fa-solid fa-users text-sky-600"></i> 참가자 닉네임 입력 (쉼표 ',' 구분)
+                </label>
+                <div class="flex gap-1.5">
+                    <button id="btnAdd5" class="btn-press px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] rounded-lg border border-sky-300">
+                        +5명 추가
+                    </button>
+                    <button id="btnAdd10" class="btn-press px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] rounded-lg border border-sky-300">
+                        +10명 추가
+                    </button>
+                    <button id="btnClear" class="btn-press px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[11px] rounded-lg border border-rose-300">
+                        비우기
+                    </button>
+                </div>
+            </div>
+            <!-- Blank Default Input Field -->
+            <input type="text" id="nameInput" 
+                   value="" 
+                   placeholder="참가자 닉네임을 쉼표로 구분하여 입력해주세요 (예: 홍길동, 김철수, 이영희)"
+                   class="w-full bg-white border border-sky-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 placeholder-slate-400 font-bold shadow-inner">
+        </div>
+
+        <!-- Speed & Action Controls -->
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-3">
+            
+            <!-- Speed Multiplier Controls -->
+            <div class="flex items-center gap-1 bg-sky-100 border border-sky-300 rounded-xl p-1">
+                <span class="text-xs text-sky-800 px-2 font-bold hidden sm:inline">속도</span>
+                <button id="btnSpeedDown" class="btn-press w-8 h-8 bg-white hover:bg-sky-50 text-sky-700 font-bold flex items-center justify-center rounded-lg border border-sky-300">
+                    <i class="fa-solid fa-minus text-xs"></i>
+                </button>
+                <span id="speedVal" class="w-12 text-center text-xs font-mono font-extrabold text-sky-900">1.0x</span>
+                <button id="btnSpeedUp" class="btn-press w-8 h-8 bg-white hover:bg-sky-50 text-sky-700 font-bold flex items-center justify-center rounded-lg border border-sky-300">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+            </div>
+
+            <!-- Main Action Buttons -->
+            <div class="flex items-center gap-2">
+                <button id="btnShuffle" class="btn-press px-3.5 py-2 bg-sky-100 hover:bg-sky-200 border border-sky-300 rounded-xl text-sky-900 text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-shuffle text-xs text-sky-600"></i> 순서 섞기
+                </button>
+
+                <button id="btnStart" class="btn-press px-6 py-2 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 text-white font-bold rounded-xl text-sm flex items-center gap-2 shadow-md shadow-sky-300">
+                    <i class="fa-solid fa-play text-xs"></i> 레이스 시작
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Matter.js Physics & Game Implementation -->
+    <script>
+        // Soft Pastel Palette
+        const PASTEL_PALETTE = [
+            '#0284c7', '#7c3aed', '#db2777', '#059669', 
+            '#d97706', '#2563eb', '#c026d3', '#0891b2', '#4f46e5'
+        ];
+
+        // Extended Track Height for Slower, Longer Marble Racing
+        const CANVAS_WIDTH = 520;
+        const TRACK_HEIGHT = 5800; // Extra long marathon length
+        const VIEW_HEIGHT = 680;
+
+        let players = [];
+        let finishedRankings = [];
+        let speedMultiplier = 1.0;
+        let cameraY = 0;
+        let isRunning = false;
+        let particles = [];
+        let clouds = [];
+        let currentMapType = 1;
+        let spectateTargetId = 'lead';
+
+        // Initialize Canvas Contexts
+        const mainCanvas = document.getElementById('gameCanvas');
+        mainCanvas.width = CANVAS_WIDTH;
+        mainCanvas.height = VIEW_HEIGHT;
+        const ctx = mainCanvas.getContext('2d');
+
+        const minimapCanvas = document.getElementById('minimapCanvas');
+        minimapCanvas.width = 90;
+        minimapCanvas.height = 420;
+        const mCtx = minimapCanvas.getContext('2d');
+
+        // Background Cloud Decorator
+        for (let i = 0; i < 45; i++) {
+            clouds.push({
+                x: Math.random() * CANVAS_WIDTH,
+                y: Math.random() * TRACK_HEIGHT,
+                radius: 25 + Math.random() * 35
+            });
+        }
+
+        // Matter.js Physics Engine Setup (Reduced gravity for slower, observable motion)
+        const Engine = Matter.Engine,
+              World = Matter.World,
+              Bodies = Matter.Bodies,
+              Body = Matter.Body,
+              Events = Matter.Events;
+
+        const engine = Engine.create({ 
+            gravity: { x: 0, y: 0.38 }, // Reduced gravity (~0.38) for slower, smoother falling
+            positionIterations: 10,
+            velocityIterations: 10
+        });
+
+        let spinners = [];
+        let bumpers = [];
+        let pegs = [];
+        let trackWalls = [];
+        let finishHoles = [];
+        let balls = [];
+
+        // DOM Element Handles
+        const mapSelect = document.getElementById('mapSelect');
+        const spectateSelect = document.getElementById('spectateSelect');
+        const nameInput = document.getElementById('nameInput');
+        const btnSpeedDown = document.getElementById('btnSpeedDown');
+        const btnSpeedUp = document.getElementById('btnSpeedUp');
+        const speedVal = document.getElementById('speedVal');
+        const speedText = document.getElementById('speedText');
+        const btnShuffle = document.getElementById('btnShuffle');
+        const btnStart = document.getElementById('btnStart');
+        const btnRestart = document.getElementById('btnRestart');
+        const btnAdd5 = document.getElementById('btnAdd5');
+        const btnAdd10 = document.getElementById('btnAdd10');
+        const btnClear = document.getElementById('btnClear');
+        const finishCountText = document.getElementById('finishCountText');
+        const resultOverlay = document.getElementById('resultOverlay');
+        const leaderboardList = document.getElementById('leaderboardList');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+
+        function showToast(msg) {
+            toastMsg.innerText = msg;
+            toast.classList.remove('-translate-y-12', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('-translate-y-12', 'opacity-0');
+            }, 2500);
+        }
+
+        // Speed Multiplier Controller
+        btnSpeedDown.onclick = () => {
+            if (speedMultiplier > 0.5) {
+                speedMultiplier = parseFloat((speedMultiplier - 0.5).toFixed(1));
+                updateSpeedUI();
+            }
+        };
+        btnSpeedUp.onclick = () => {
+            if (speedMultiplier < 3.0) {
+                speedMultiplier = parseFloat((speedMultiplier + 0.5).toFixed(1));
+                updateSpeedUI();
+            }
+        };
+        function updateSpeedUI() {
+            speedVal.innerText = `${speedMultiplier.toFixed(1)}x`;
+            speedText.innerText = `${speedMultiplier.toFixed(1)}x`;
+            engine.gravity.y = 0.38 * speedMultiplier;
+        }
+
+        // Quick Participant Adders (Comma separated, NO pre-filled names)
+        let autoAddCounter = 1;
+        btnAdd5.onclick = () => {
+            let names = [];
+            for (let i = 0; i < 5; i++) {
+                names.push(`선수${autoAddCounter++}`);
+            }
+            const cur = nameInput.value.trim();
+            nameInput.value = cur ? `${cur}, ${names.join(', ')}` : names.join(', ');
+        };
+        btnAdd10.onclick = () => {
+            let names = [];
+            for (let i = 0; i < 10; i++) {
+                names.push(`도전자${autoAddCounter++}`);
+            }
+            const cur = nameInput.value.trim();
+            nameInput.value = cur ? `${cur}, ${names.join(', ')}` : names.join(', ');
+        };
+        btnClear.onclick = () => {
+            nameInput.value = '';
+            autoAddCounter = 1;
+        };
+
+        // Name Parsing Function (Separated exclusively by commas ',')
+        function parseNames() {
+            const raw = nameInput.value.trim();
+            if (!raw) return [];
+            return raw.split(',').map(s => s.trim()).filter(s => s.length > 0).slice(0, 100);
+        }
+
+        btnShuffle.onclick = () => {
+            let names = parseNames();
+            if (names.length === 0) {
+                showToast('참가자 닉네임을 먼저 입력해주세요!');
+                return;
+            }
+            names.sort(() => Math.random() - 0.5);
+            nameInput.value = names.join(', ');
+            showToast('참가자 순서를 섞었습니다!');
+        };
+
+        mapSelect.onchange = (e) => {
+            currentMapType = parseInt(e.target.value);
+            buildSelectedTrack();
+            showToast(`맵 ${currentMapType}번이 선택되었습니다.`);
+        };
+
+        spectateSelect.onchange = (e) => {
+            spectateTargetId = e.target.value;
+            if (spectateTargetId === 'lead') {
+                showToast('선두 공 관전 모드로 변경되었습니다.');
+            } else {
+                const b = balls.find(item => item.playerData.id.toString() === spectateTargetId);
+                if (b) showToast(`'${b.playerData.nickname}' 공 카메라 밀착 추적 중!`);
+            }
+        };
+
+        // Click Canvas Ball Directly to Lock Spectator Camera
+        mainCanvas.onclick = (e) => {
+            if (balls.length === 0) return;
+            const rect = mainCanvas.getBoundingClientRect();
+            const clickX = (e.clientX - rect.left) * (CANVAS_WIDTH / rect.width);
+            const clickY = (e.clientY - rect.top) * (VIEW_HEIGHT / rect.height) + cameraY;
+
+            let closest = null;
+            let minDist = 35;
+
+            balls.forEach(b => {
+                const dist = Math.hypot(b.position.x - clickX, b.position.y - clickY);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = b;
+                }
+            });
+
+            if (closest) {
+                spectateTargetId = closest.playerData.id.toString();
+                spectateSelect.value = spectateTargetId;
+                showToast(`🎯 '${closest.playerData.nickname}' 공을 밀착 관전합니다!`);
+            }
+        };
+
+        function updateSpectateDropdown() {
+            spectateSelect.innerHTML = '<option value="lead">🏆 [선두 공 관전]</option>';
+            balls.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b.playerData.id.toString();
+                opt.innerText = `🎯 ${b.playerData.nickname}`;
+                spectateSelect.appendChild(opt);
+            });
+            spectateSelect.value = spectateTargetId;
+        }
+
+        // Frictionless Slanted Wall Creator
+        function createSlantedWall(x, y, w, h, angle = 0, options = {}) {
+            return Bodies.rectangle(x, y, w, h, {
+                isStatic: true,
+                angle: angle,
+                restitution: 0.95,
+                friction: 0.00001,
+                frictionStatic: 0,
+                ...options
+            });
+        }
+
+        function spawnSparkles(x, y, color) {
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    life: 1.0,
+                    color: color || '#38bdf8'
+                });
+            }
+        }
+
+        // Bottom Finish Pocket Gates
+        function createBottomFinishHoles(yPos) {
+            const wall1 = createSlantedWall(20, yPos, 40, 20);
+            const wall2 = createSlantedWall(155, yPos, 40, 20);
+            const wall3 = createSlantedWall(365, yPos, 40, 20);
+            const wall4 = createSlantedWall(CANVAS_WIDTH - 20, yPos, 40, 20);
+
+            const sensor1 = Bodies.rectangle(85, yPos + 30, 90, 30, { isStatic: true, isSensor: true, label: 'finish' });
+            const sensor2 = Bodies.rectangle(260, yPos + 30, 150, 30, { isStatic: true, isSensor: true, label: 'finish' });
+            const sensor3 = Bodies.rectangle(435, yPos + 30, 90, 30, { isStatic: true, isSensor: true, label: 'finish' });
+
+            trackWalls.push(wall1, wall2, wall3, wall4);
+            finishHoles.push(sensor1, sensor2, sensor3);
+        }
+
+        // Common Outer Side Walls
+        function addOuterSideWalls() {
+            const wallOpts = { isStatic: true, restitution: 0.95, friction: 0.00001 };
+            trackWalls.push(Bodies.rectangle(8, TRACK_HEIGHT / 2, 16, TRACK_HEIGHT, wallOpts));
+            trackWalls.push(Bodies.rectangle(CANVAS_WIDTH - 8, TRACK_HEIGHT / 2, 16, TRACK_HEIGHT, wallOpts));
+        }
+
+        // ==========================================
+        // 10 DISTINCT LONG MULTI-SHAPE MAP BUILDERS
+        // ==========================================
+
+        // Map 1: S자 파스텔 곡선 코스
+        function buildMap1() {
+            addOuterSideWalls();
+            for (let y = 300; y < TRACK_HEIGHT - 600; y += 700) {
+                const angle = (y / 700) % 2 === 0 ? 0.42 : -0.42;
+                const xL = (y / 700) % 2 === 0 ? 80 : 260;
+                trackWalls.push(createSlantedWall(xL, y, 380, 18, angle));
+                
+                bumpers.push(Bodies.circle(CANVAS_WIDTH - xL, y + 250, 28, {
+                    isStatic: true, restitution: 1.8, label: 'bumper', color: '#0284c7'
+                }));
+
+                const sp = Bodies.rectangle(CANVAS_WIDTH / 2, y + 450, 200, 12, { isStatic: true });
+                sp.rotSpeed = (y / 700) % 2 === 0 ? 0.05 : -0.05;
+                sp.color = '#38bdf8';
+                spinners.push(sp);
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 2: 2갈림길 캔년 분기 코스
+        function buildMap2() {
+            addOuterSideWalls();
+            // Split island in middle
+            for (let y = 600; y < TRACK_HEIGHT - 800; y += 1200) {
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH / 2 - 60, y, 320, 20, -0.4));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH / 2 + 60, y, 320, 20, 0.4));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH / 2 - 60, y + 600, 320, 20, 0.4));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH / 2 + 60, y + 600, 320, 20, -0.4));
+
+                // Left pegs & right spinners
+                for (let r = 0; r < 4; r++) {
+                    pegs.push(Bodies.circle(60, y + r * 120, 8, { isStatic: true, restitution: 1.5, label: 'peg', color: '#7c3aed' }));
+                    const sp = Bodies.rectangle(CANVAS_WIDTH - 60, y + r * 120, 90, 10, { isStatic: true });
+                    sp.rotSpeed = 0.06;
+                    spinners.push(sp);
+                }
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 3: 다이아몬드 지그재그 미로
+        function buildMap3() {
+            addOuterSideWalls();
+            for (let y = 400; y < TRACK_HEIGHT - 600; y += 320) {
+                const count = (y / 320) % 2 === 0 ? 5 : 4;
+                const startX = (y / 320) % 2 === 0 ? 60 : 100;
+                for (let c = 0; c < count; c++) {
+                    bumpers.push(Bodies.rectangle(startX + c * 90, y, 26, 26, {
+                        isStatic: true, angle: Math.PI / 4, restitution: 1.8, label: 'bumper',
+                        color: (c + y) % 2 === 0 ? '#0284c7' : '#a855f7'
+                    }));
+                }
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 4: 스파이럴 소용돌이 계곡
+        function buildMap4() {
+            addOuterSideWalls();
+            for (let y = 400; y < TRACK_HEIGHT - 600; y += 800) {
+                trackWalls.push(createSlantedWall(120, y, 280, 18, 0.45));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH - 120, y + 300, 280, 18, -0.45));
+                
+                const sp = Bodies.rectangle(CANVAS_WIDTH / 2, y + 550, 240, 14, { isStatic: true });
+                sp.rotSpeed = 0.07;
+                sp.color = '#db2777';
+                spinners.push(sp);
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 5: 이중 모래시계 병목 트랙
+        function buildMap5() {
+            addOuterSideWalls();
+            const hourGlassYs = [1200, 3200];
+            hourGlassYs.forEach(y => {
+                trackWalls.push(createSlantedWall(120, y - 200, 280, 18, 0.5));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH - 120, y - 200, 280, 18, -0.5));
+                trackWalls.push(createSlantedWall(120, y + 200, 280, 18, -0.5));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH - 120, y + 200, 280, 18, 0.5));
+            });
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 6: 핀볼 요새 대격전
+        function buildMap6() {
+            addOuterSideWalls();
+            for (let y = 300; y < TRACK_HEIGHT - 600; y += 200) {
+                for (let c = 0; c < 6; c++) {
+                    pegs.push(Bodies.circle(45 + c * 80, y, 9, {
+                        isStatic: true, restitution: 1.6, label: 'peg', color: '#059669'
+                    }));
+                }
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 7: 트윈 슬라롬 슬라이드
+        function buildMap7() {
+            addOuterSideWalls();
+            for (let y = 300; y < TRACK_HEIGHT - 600; y += 450) {
+                const isLeft = (y / 450) % 2 === 0;
+                trackWalls.push(createSlantedWall(isLeft ? 140 : 380, y, 320, 18, isLeft ? 0.38 : -0.38));
+                bumpers.push(Bodies.circle(isLeft ? 420 : 100, y + 100, 30, {
+                    isStatic: true, restitution: 2.0, label: 'bumper', color: '#d97706'
+                }));
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 8: 카오스 범퍼 서킷
+        function buildMap8() {
+            addOuterSideWalls();
+            for (let y = 400; y < TRACK_HEIGHT - 600; y += 350) {
+                const b1 = Bodies.circle(120 + (y % 150), y, 35, { isStatic: true, restitution: 1.9, label: 'bumper', color: '#2563eb' });
+                const b2 = Bodies.circle(CANVAS_WIDTH - (120 + (y % 150)), y + 150, 35, { isStatic: true, restitution: 1.9, label: 'bumper', color: '#c026d3' });
+                bumpers.push(b1, b2);
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 9: 웨이브 물결 바운스
+        function buildMap9() {
+            addOuterSideWalls();
+            for (let y = 400; y < TRACK_HEIGHT - 600; y += 600) {
+                trackWalls.push(createSlantedWall(100, y, 220, 18, 0.3));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH / 2, y + 150, 220, 18, -0.3));
+                trackWalls.push(createSlantedWall(CANVAS_WIDTH - 100, y + 300, 220, 18, 0.3));
+            }
+            createBottomFinishHoles(TRACK_HEIGHT - 200);
+        }
+
+        // Map 10: 울트라 롱 마라톤 코스 (통합 마라톤)
+        function buildMap10() {
+            addOuterSideWalls();
+            buildMap1();
+            buildMap3();
+            buildMap6();
+        }
+
+        function buildSelectedTrack() {
+            World.clear(engine.world, false);
+            spinners = [];
+            bumpers = [];
+            pegs = [];
+            trackWalls = [];
+            finishHoles = [];
+            balls = [];
+            particles = [];
+            finishedRankings = [];
+            cameraY = 0;
+
+            switch (currentMapType) {
+                case 1: buildMap1(); break;
+                case 2: buildMap2(); break;
+                case 3: buildMap3(); break;
+                case 4: buildMap4(); break;
+                case 5: buildMap5(); break;
+                case 6: buildMap6(); break;
+                case 7: buildMap7(); break;
+                case 8: buildMap8(); break;
+                case 9: buildMap9(); break;
+                case 10: buildMap10(); break;
+                default: buildMap1(); break;
+            }
+
+            World.add(engine.world, [
+                ...trackWalls,
+                ...spinners,
+                ...bumpers,
+                ...pegs,
+                ...finishHoles
+            ]);
+            updateSpectateDropdown();
+        }
+
+        // Collision Logic
+        Events.on(engine, 'collisionStart', (e) => {
+            e.pairs.forEach(p => {
+                let ball = null, other = null;
+                if (p.bodyA.label === 'ball') { ball = p.bodyA; other = p.bodyB; }
+                else if (p.bodyB.label === 'ball') { ball = p.bodyB; other = p.bodyA; }
+
+                if (ball && other) {
+                    if (other.label === 'bumper' || other.label === 'peg') {
+                        spawnSparkles(ball.position.x, ball.position.y, ball.playerData ? ball.playerData.color : '#38bdf8');
+                    }
+                    if (other.label === 'finish' && !ball.hasFinished) {
+                        ball.hasFinished = true;
+                        finishedRankings.push(ball.playerData);
+                        
+                        const maxTarget = Math.min(3, players.length);
+                        finishCountText.innerText = `${finishedRankings.length} / ${maxTarget}`;
+
+                        if (finishedRankings.length >= maxTarget) {
+                            setTimeout(showResult, 300);
+                        }
+                    }
+                }
+            });
+        });
+
+        // Anti-Stuck Automatic Subtle Impulse (Guarantees NO stuck balls)
+        Events.on(engine, 'beforeUpdate', () => {
+            if (!isRunning) return;
+            const spd = speedMultiplier;
+            balls.forEach(b => {
+                if (!b.hasFinished) {
+                    const vel = Math.hypot(b.velocity.x, b.velocity.y);
+                    if (vel < 0.25) {
+                        b.stuckTimer = (b.stuckTimer || 0) + 1;
+                        if (b.stuckTimer > 40) {
+                            Body.applyForce(b, b.position, {
+                                x: (Math.random() - 0.5) * 0.002,
+                                y: 0.0015 * b.mass * spd
+                            });
+                            b.stuckTimer = 0;
+                        }
+                    } else {
+                        b.stuckTimer = 0;
+                    }
+                }
+            });
+        });
+
+        // Spawn Balls
+        function spawnBalls() {
+            let idx = 0;
+            const timer = setInterval(() => {
+                if (idx >= players.length || !isRunning) {
+                    clearInterval(timer);
+                    updateSpectateDropdown();
+                    return;
+                }
+                const name = players[idx];
+                const spawnX = CANVAS_WIDTH / 2 + (Math.random() - 0.5) * 160;
+                
+                const ball = Bodies.circle(spawnX, 35, 11, {
+                    restitution: 0.88,
+                    friction: 0.00001,
+                    frictionStatic: 0,
+                    density: 0.004,
+                    label: 'ball'
+                });
+                
+                ball.playerData = { 
+                    id: idx + 1,
+                    nickname: name, 
+                    color: PASTEL_PALETTE[idx % PASTEL_PALETTE.length] 
+                };
+                ball.hasFinished = false;
+                
+                balls.push(ball);
+                World.add(engine.world, ball);
+                idx++;
+                updateSpectateDropdown();
+            }, 100);
+        }
+
+        // Start Race
+        btnStart.onclick = () => {
+            const parsed = parseNames();
+            if (parsed.length === 0) {
+                showToast('참가자 닉네임을 먼저 입력해주세요!');
+                return;
+            }
+            players = parsed;
+            const maxTarget = Math.min(3, players.length);
+            finishCountText.innerText = `0 / ${maxTarget}`;
+            isRunning = true;
+            spectateTargetId = 'lead';
+            resultOverlay.classList.add('hidden');
+            buildSelectedTrack();
+            spawnBalls();
+            showToast(`${players.length}명의 구슬이 레이스를 시작합니다!`);
+        };
+
+        btnRestart.onclick = () => {
+            resultOverlay.classList.add('hidden');
+            btnStart.click();
+        };
+
+        // Result Podium Modal + Confetti
+        function showResult() {
+            isRunning = false;
+            leaderboardList.innerHTML = '';
+            
+            // Trigger Confetti
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            }
+
+            const medals = [
+                { title: '1위 (우승)', badge: '🥇 1st', bg: 'bg-amber-100', border: 'border-amber-400', text: 'text-amber-800' },
+                { title: '2위 (준우승)', badge: '🥈 2nd', bg: 'bg-sky-100', border: 'border-sky-400', text: 'text-sky-800' },
+                { title: '3위 (3등)', badge: '🥉 3rd', bg: 'bg-purple-100', border: 'border-purple-400', text: 'text-purple-800' }
+            ];
+
+            finishedRankings.slice(0, 3).forEach((p, idx) => {
+                const medal = medals[idx] || medals[2];
+                const row = document.createElement('div');
+                
+                row.className = `flex justify-between items-center p-3 px-4 rounded-2xl border ${medal.bg} ${medal.border} shadow-sm`;
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="px-2.5 py-1 rounded-xl bg-white border border-slate-300 font-extrabold text-xs ${medal.text}">
+                            ${medal.badge}
+                        </span>
+                        <span class="w-4 h-4 rounded-full border border-slate-400 shadow-sm" style="background-color: ${p.color}"></span>
+                        <span class="text-base font-bold text-slate-800">${p.nickname}</span>
+                    </div>
+                    <span class="text-xs font-mono font-extrabold ${medal.text}">
+                        ${medal.title}
+                    </span>
+                `;
+                leaderboardList.appendChild(row);
+            });
+            
+            resultOverlay.classList.remove('hidden');
+        }
+
+        // Realtime Rank Map for Active Balls
+        function getRealtimeRanks() {
+            const sorted = [...balls].sort((a, b) => b.position.y - a.position.y);
+            let rankMap = new Map();
+            sorted.forEach((b, i) => {
+                rankMap.set(b.playerData.id, i + 1);
+            });
+            return rankMap;
+        }
+
+        // Render Loop
+        function draw() {
+            // Camera Target
+            let spectateBall = null;
+            if (spectateTargetId !== 'lead') {
+                spectateBall = balls.find(b => b.playerData.id.toString() === spectateTargetId);
+            }
+
+            let targetY = 0;
+            if (spectateBall) {
+                targetY = spectateBall.position.y;
+            } else if (balls.length > 0) {
+                let activeBalls = balls.filter(b => !b.hasFinished);
+                let targetList = activeBalls.length > 0 ? activeBalls : balls;
+                targetList.forEach(b => {
+                    if (b.position.y > targetY) targetY = b.position.y;
+                });
+            }
+
+            const targetCameraY = Math.max(0, Math.min(TRACK_HEIGHT - VIEW_HEIGHT, targetY - VIEW_HEIGHT * 0.45));
+            cameraY += (targetCameraY - cameraY) * 0.08;
+
+            ctx.save();
+            ctx.translate(0, -cameraY);
+
+            // Sky-Blue Gradient
+            const bgGrad = ctx.createLinearGradient(0, cameraY, 0, cameraY + VIEW_HEIGHT);
+            bgGrad.addColorStop(0, '#f0f9ff');
+            bgGrad.addColorStop(1, '#e0f2fe');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, cameraY, CANVAS_WIDTH, VIEW_HEIGHT);
+
+            // Background Soft Clouds
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            clouds.forEach(c => {
+                if (c.y >= cameraY - 50 && c.y <= cameraY + VIEW_HEIGHT + 50) {
+                    ctx.beginPath();
+                    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Track Walls
+            trackWalls.forEach(w => {
+                ctx.save();
+                ctx.translate(w.position.x, w.position.y);
+                ctx.rotate(w.angle);
+                ctx.fillStyle = '#bae6fd';
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 2;
+                const width = w.bounds.max.x - w.bounds.min.x;
+                const height = w.bounds.max.y - w.bounds.min.y;
+                ctx.fillRect(-width/2, -height/2, width, height);
+                ctx.strokeRect(-width/2, -height/2, width, height);
+                ctx.restore();
+            });
+
+            // Spinners
+            spinners.forEach(s => {
+                if (isRunning) Body.rotate(s, (s.rotSpeed || 0.05) * speedMultiplier);
+                ctx.save();
+                ctx.translate(s.position.x, s.position.y);
+                ctx.rotate(s.angle);
+                ctx.fillStyle = s.color || '#0284c7';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                const width = s.bounds.max.x - s.bounds.min.x;
+                const height = s.bounds.max.y - s.bounds.min.y;
+                ctx.fillRect(-width/2, -height/2, width, height);
+                ctx.strokeRect(-width/2, -height/2, width, height);
+                ctx.restore();
+            });
+
+            // Bumpers
+            bumpers.forEach(b => {
+                ctx.save();
+                ctx.translate(b.position.x, b.position.y);
+                ctx.rotate(b.angle);
+                ctx.fillStyle = b.color || '#c026d3';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                if (b.circleRadius) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, b.circleRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    ctx.fillRect(-16, -16, 32, 32);
+                    ctx.strokeRect(-16, -16, 32, 32);
+                }
+                ctx.restore();
+            });
+
+            // Pegs
+            pegs.forEach(p => {
+                ctx.save();
+                ctx.translate(p.position.x, p.position.y);
+                ctx.fillStyle = p.color || '#38bdf8';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Finish Sensors
+            finishHoles.forEach(h => {
+                ctx.save();
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 2.5;
+                const w = h.bounds.max.x - h.bounds.min.x;
+                const hHeight = h.bounds.max.y - h.bounds.min.y;
+                ctx.fillRect(h.position.x - w/2, h.position.y - hHeight/2, w, hHeight);
+                ctx.strokeRect(h.position.x - w/2, h.position.y - hHeight/2, w, hHeight);
+                ctx.restore();
+            });
+
+            // Sparkle Particles
+            particles.forEach((pt, i) => {
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.04;
+                if (pt.life <= 0) {
+                    particles.splice(i, 1);
+                    return;
+                }
+                ctx.save();
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = pt.life;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            const rankMap = getRealtimeRanks();
+
+            // Balls & Nicknames
+            balls.forEach(b => {
+                const isSpectated = spectateBall && spectateBall.playerData.id === b.playerData.id;
+                
+                ctx.save();
+                ctx.translate(b.position.x, b.position.y);
+                
+                // Highlight dash ring for spectated ball
+                if (isSpectated) {
+                    ctx.save();
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Ball Circle
+                ctx.fillStyle = b.playerData.color;
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Ball Shine Spot
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-3, -3, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Nickname & Realtime Rank
+                const currentRank = rankMap.get(b.playerData.id) || '-';
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 12px Jua';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${b.playerData.nickname} (${currentRank}위)`, 0, -16);
+                ctx.restore();
+            });
+
+            ctx.restore();
+
+            // Left Minimap Render
+            mCtx.fillStyle = '#f0f9ff';
+            mCtx.fillRect(0, 0, 90, 420);
+
+            const scaleY = 420 / TRACK_HEIGHT;
+            const scaleX = 90 / CANVAS_WIDTH;
+
+            // Camera Viewport Box on Minimap
+            mCtx.strokeStyle = '#0284c7';
+            mCtx.lineWidth = 2;
+            mCtx.strokeRect(1, cameraY * scaleY, 88, VIEW_HEIGHT * scaleY);
+            mCtx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+            mCtx.fillRect(1, cameraY * scaleY, 88, VIEW_HEIGHT * scaleY);
+
+            // Ball Dots on Minimap
+            balls.forEach(b => {
+                mCtx.fillStyle = b.playerData.color;
+                mCtx.beginPath();
+                mCtx.arc(b.position.x * scaleX, b.position.y * scaleY, 3, 0, Math.PI * 2);
+                mCtx.fill();
+            });
+        }
+
+        function loop() {
+            if (isRunning) {
+                Engine.update(engine, 1000 / 60);
+            }
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        buildSelectedTrack();
+        loop();
+    </script>
+</body>
+</html>

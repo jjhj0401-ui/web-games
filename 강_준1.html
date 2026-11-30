@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>도둑잡기 (Catch the Thieves) - 1인칭 시야 게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    * {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between select-none">
+
+  <!-- TOP HEADER HUD -->
+  <header class="w-full bg-slate-900/90 border-b border-slate-800 px-3 py-2 flex items-center justify-between shrink-0 z-10 shadow-md">
+    <div class="flex items-center gap-2">
+      <span class="text-xl">👮</span>
+      <h1 class="text-base font-extrabold bg-gradient-to-r from-sky-400 to-blue-500 bg-clip-text text-transparent hidden sm:block">
+        1인칭 도둑잡기
+      </h1>
+    </div>
+
+    <!-- Stats Panel -->
+    <div class="flex items-center gap-2 sm:gap-4 font-bold text-xs sm:text-sm">
+      <div class="bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 flex items-center gap-1">
+        <span class="text-slate-400">레벨</span>
+        <span id="level-txt" class="text-amber-400 font-extrabold">1 / 5</span>
+      </div>
+      <div class="bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 flex items-center gap-1">
+        <span class="text-slate-400">시간</span>
+        <span id="time-txt" class="text-emerald-400 font-extrabold">02:00</span>
+      </div>
+      <div class="bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 flex items-center gap-1">
+        <span class="text-slate-400">밧줄</span>
+        <span id="rope-txt" class="text-rose-400 font-extrabold">30 / 30</span>
+      </div>
+      <div class="bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800 flex items-center gap-1">
+        <span class="text-slate-400">검거</span>
+        <span id="caught-txt" class="text-sky-400 font-extrabold">0 / 6</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN GAME CANVAS CONTAINER -->
+  <main class="relative flex-1 w-full h-full flex items-center justify-center bg-slate-900 overflow-hidden">
+    <canvas id="gameCanvas" class="w-full h-full object-contain"></canvas>
+
+    <!-- TOUCH CONTROLS OVERLAY -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900/80 backdrop-blur-md p-2 rounded-full border border-slate-700/50 shadow-2xl z-10">
+      <button id="btn-left" class="w-11 h-11 bg-slate-800 active:bg-sky-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow border border-slate-700 transition">◀</button>
+      <button id="btn-up" class="w-11 h-11 bg-slate-800 active:bg-sky-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow border border-slate-700 transition">▲</button>
+      <button id="btn-down" class="w-11 h-11 bg-slate-800 active:bg-sky-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow border border-slate-700 transition">▼</button>
+      <button id="btn-right" class="w-11 h-11 bg-slate-800 active:bg-sky-600 text-white rounded-full flex items-center justify-center font-bold text-lg shadow border border-slate-700 transition">▶</button>
+      <div class="h-6 w-px bg-slate-700 mx-1"></div>
+      <button id="btn-rope" class="px-4 h-11 bg-rose-600 active:bg-rose-700 text-white rounded-full flex items-center justify-center font-extrabold text-sm shadow border border-rose-500 gap-1 transition">
+        <span>🪢</span> 밧줄 (Z)
+      </button>
+    </div>
+
+    <!-- GAME OVERLAY MODAL -->
+    <div id="modal-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 z-20 transition-all duration-300">
+      <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-center space-y-4">
+        <div id="modal-icon" class="text-5xl animate-bounce">👮</div>
+        <h2 id="modal-title" class="text-2xl font-black text-sky-400">1인칭 도둑잡기 게임</h2>
+        <div id="modal-desc" class="text-sm text-slate-300 leading-relaxed space-y-2">
+          <p>경찰의 전방 <span class="text-amber-400 font-bold">1인칭 부채꼴 시야(Vision Cone)</span>로 숨어있는 도둑을 찾으세요!</p>
+          <p class="text-xs text-slate-400">
+            • <b>조작</b>: 방향키 / WASD / 하단 버튼<br>
+            • <b>포획</b>: <span class="text-rose-400 font-bold">Z 키</span>를 눌러 밧줄 발사 (최대 30개 제한!)<br>
+            • 도둑은 상자 장애물 안으로 절대로 들어갈 수 없습니다.
+          </p>
+        </div>
+        <button id="modal-btn" class="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-slate-950 font-black rounded-2xl shadow-lg transition transform active:scale-95 text-base">
+          게임 시작하기
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- GAME LOGIC -->
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Virtual Internal Resolution
+    const V_WIDTH = 900;
+    const V_HEIGHT = 600;
+    canvas.width = V_WIDTH;
+    canvas.height = V_HEIGHT;
+
+    // Game Constants
+    const MAX_LEVEL = 5;
+    const TOTAL_THIEVES = 6;
+    const MAX_ROPES = 30;
+    const LEVEL_TIME = 120; // 2 minutes (120 seconds)
+
+    // State Variables
+    let level = 1;
+    let timeRemaining = LEVEL_TIME;
+    let remainingRopes = MAX_ROPES;
+    let timerInterval = null;
+    let isGameRunning = false;
+    let gameLoopReq = null;
+    const keys = {};
+
+    // Fixed Map Obstacles (Boxes/Walls)
+    const obstacles = [
+      { x: 180, y: 120, w: 120, h: 90 },
+      { x: 580, y: 100, w: 140, h: 100 },
+      { x: 140, y: 380, w: 130, h: 110 },
+      { x: 540, y: 350, w: 130, h: 130 },
+      { x: 380, y: 220, w: 100, h: 140 }
+    ];
+
+    // Police Officer Entity
+    const police = {
+      x: 90,
+      y: 90,
+      radius: 18,
+      angle: 0,
+      speed: 3.4,
+      rotSpeed: 0.055,
+      fov: Math.PI / 2.4, // ~75 deg sector vision beam
+      viewDist: 340
+    };
+
+    // Projectile Ropes & Thieves Array
+    let ropes = [];
+    let thieves = [];
+
+    // Raycasting / Vision Cone Obstacle Clipping
+    function getSightPolygon() {
+      const startAngle = police.angle - police.fov / 2;
+      const endAngle = police.angle + police.fov / 2;
+      const rays = 60; // ray resolution
+      const points = [{ x: police.x, y: police.y }];
+
+      for (let i = 0; i <= rays; i++) {
+        const rayAngle = startAngle + (endAngle - startAngle) * (i / rays);
+        let rx = police.x;
+        let ry = police.y;
+        const dx = Math.cos(rayAngle);
+        const dy = Math.sin(rayAngle);
+
+        let maxDist = police.viewDist;
+        let step = 4;
+        let currDist = 0;
+
+        while (currDist < maxDist) {
+          currDist += step;
+          const checkX = police.x + dx * currDist;
+          const checkY = police.y + dy * currDist;
+
+          // Border check
+          if (checkX < 0 || checkX > V_WIDTH || checkY < 0 || checkY > V_HEIGHT) {
+            break;
+          }
+
+          // Obstacle intersection check
+          let hit = false;
+          for (const obs of obstacles) {
+            if (checkX >= obs.x && checkX <= obs.x + obs.w &&
+                checkY >= obs.y && checkY <= obs.y + obs.h) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+        }
+
+        points.push({
+          x: police.x + dx * currDist,
+          y: police.y + dy * currDist
+        });
+      }
+      return points;
+    }
+
+    // Initialize Level State
+    function initLevel(lvl) {
+      level = lvl;
+      timeRemaining = LEVEL_TIME;
+      remainingRopes = MAX_ROPES;
+      ropes = [];
+      thieves = [];
+      police.x = 90;
+      police.y = 90;
+      police.angle = 0;
+
+      // Scaling Speed by Level
+      const baseSpeed = 2.4 + (lvl - 1) * 0.55;
+
+      for (let i = 0; i < TOTAL_THIEVES; i++) {
+        let tx, ty, valid = false;
+        while (!valid) {
+          tx = Math.random() * (V_WIDTH - 120) + 60;
+          ty = Math.random() * (V_HEIGHT - 120) + 60;
+          const distToCop = Math.hypot(tx - police.x, ty - police.y);
+          if (distToCop > 200 && !checkObstacleOverlap(tx, ty, 18)) {
+            valid = true;
+          }
+        }
+        thieves.push({
+          id: i,
+          x: tx,
+          y: ty,
+          radius: 16,
+          vx: (Math.random() - 0.5) * baseSpeed * 2,
+          vy: (Math.random() - 0.5) * baseSpeed * 2,
+          speed: baseSpeed,
+          isCaught: false,
+          changeDirTimer: 0
+        });
+      }
+      updateHUD();
+    }
+
+    // Circle - Obstacle AABB Collision Check
+    function checkObstacleOverlap(x, y, radius) {
+      for (const obs of obstacles) {
+        const closestX = Math.max(obs.x, Math.min(x, obs.x + obs.w));
+        const closestY = Math.max(obs.y, Math.min(y, obs.y + obs.h));
+        const dx = x - closestX;
+        const dy = y - closestY;
+        if ((dx * dx + dy * dy) < (radius * radius)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Move Entity with Strict Obstacle Physical Bounce/Slide Resolution
+    function moveEntityWithPhysics(entity, dx, dy) {
+      // X Axis Move
+      const targetX = entity.x + dx;
+      if (targetX - entity.radius > 0 && targetX + entity.radius < V_WIDTH) {
+        if (!checkObstacleOverlap(targetX, entity.y, entity.radius)) {
+          entity.x = targetX;
+        } else if (entity.vx !== undefined) {
+          entity.vx *= -1;
+        }
+      } else if (entity.vx !== undefined) {
+        entity.vx *= -1;
+      }
+
+      // Y Axis Move
+      const targetY = entity.y + dy;
+      if (targetY - entity.radius > 0 && targetY + entity.radius < V_HEIGHT) {
+        if (!checkObstacleOverlap(entity.x, targetY, entity.radius)) {
+          entity.y = targetY;
+        } else if (entity.vy !== undefined) {
+          entity.vy *= -1;
+        }
+      } else if (entity.vy !== undefined) {
+        entity.vy *= -1;
+      }
+    }
+
+    // Throw Rope Mechanism (Z Key)
+    function throwRope() {
+      if (!isGameRunning) return;
+      if (remainingRopes <= 0) return;
+
+      remainingRopes--;
+      updateHUD();
+
+      ropes.push({
+        x: police.x + Math.cos(police.angle) * 20,
+        y: police.y + Math.sin(police.angle) * 20,
+        vx: Math.cos(police.angle) * 10,
+        vy: Math.sin(police.angle) * 10,
+        radius: 6,
+        life: 36
+      });
+    }
+
+    // Main Logic Update Frame
+    function update() {
+      if (!isGameRunning) return;
+
+      // Police Rotation
+      if (keys['ArrowLeft'] || keys['KeyA']) police.angle -= police.rotSpeed;
+      if (keys['ArrowRight'] || keys['KeyD']) police.angle += police.rotSpeed;
+
+      // Police Forward/Backward Movement
+      let moveDist = 0;
+      if (keys['ArrowUp'] || keys['KeyW']) moveDist = police.speed;
+      if (keys['ArrowDown'] || keys['KeyS']) moveDist = -police.speed * 0.65;
+
+      if (moveDist !== 0) {
+        const dx = Math.cos(police.angle) * moveDist;
+        const dy = Math.sin(police.angle) * moveDist;
+        moveEntityWithPhysics(police, dx, dy);
+      }
+
+      // Update Thieves Behavior
+      thieves.forEach(thief => {
+        if (thief.isCaught) return;
+
+        thief.changeDirTimer--;
+        if (thief.changeDirTimer <= 0) {
+          const randAngle = Math.random() * Math.PI * 2;
+          thief.vx = Math.cos(randAngle) * thief.speed;
+          thief.vy = Math.sin(randAngle) * thief.speed;
+          thief.changeDirTimer = Math.floor(Math.random() * 60) + 30;
+        }
+
+        // Evasion AI when Police is nearby
+        const distToCop = Math.hypot(police.x - thief.x, police.y - thief.y);
+        if (distToCop < 160) {
+          const fleeAngle = Math.atan2(thief.y - police.y, thief.x - police.x);
+          thief.vx = Math.cos(fleeAngle) * (thief.speed * 1.35);
+          thief.vy = Math.sin(fleeAngle) * (thief.speed * 1.35);
+        }
+
+        moveEntityWithPhysics(thief, thief.vx, thief.vy);
+      });
+
+      // Update Ropes Trajectory & Collisions
+      for (let i = ropes.length - 1; i >= 0; i--) {
+        const rope = ropes[i];
+        rope.x += rope.vx;
+        rope.y += rope.vy;
+        rope.life--;
+
+        // Collision with Obstacles or Wall Boundary
+        if (checkObstacleOverlap(rope.x, rope.y, rope.radius) ||
+            rope.x < 0 || rope.x > V_WIDTH || rope.y < 0 || rope.y > V_HEIGHT) {
+          ropes.splice(i, 1);
+          continue;
+        }
+
+        // Collision with Thieves
+        for (const thief of thieves) {
+          if (!thief.isCaught) {
+            const dist = Math.hypot(rope.x - thief.x, rope.y - thief.y);
+            if (dist < rope.radius + thief.radius) {
+              thief.isCaught = true;
+              thief.vx = 0;
+              thief.vy = 0;
+              ropes.splice(i, 1);
+              updateHUD();
+              checkWinCondition();
+              break;
+            }
+          }
+        }
+
+        if (rope.life <= 0) ropes.splice(i, 1);
+      }
+
+      // Check Rope Exhaustion Failure Condition
+      if (remainingRopes <= 0 && ropes.length === 0) {
+        const allCaught = thieves.every(t => t.isCaught);
+        if (!allCaught) {
+          const caught = thieves.filter(t => t.isCaught).length;
+          showModal(
+            '🪢 밧줄 소진!',
+            `밧줄 30개를 모두 사용하여 더 이상 잡을 수 없습니다.<br>검거한 도둑: <b class="text-sky-400">${caught} / ${TOTAL_THIEVES}</b>`,
+            '다시 재도전하기',
+            '🪢',
+            () => {
+              initLevel(level);
+              startTimer();
+            }
+          );
+        }
+      }
+    }
+
+    // Render Canvas Visuals
+    function draw() {
+      // Clear Floor
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, V_WIDTH, V_HEIGHT);
+
+      // Floor Tile Grid Lines
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      const step = 40;
+      for (let x = 0; x < V_WIDTH; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, V_HEIGHT); ctx.stroke();
+      }
+      for (let y = 0; y < V_HEIGHT; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(V_WIDTH, y); ctx.stroke();
+      }
+
+      // Draw Obstacle Blocks (Wooden/Metal Boxes)
+      obstacles.forEach(obs => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+        
+        // Inner detail box line
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 8);
+      });
+
+      // Render 1st-Person Visible Vision Cone (Raycasted Light Arc)
+      const sightPoly = getSightPolygon();
+      if (sightPoly.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(sightPoly[0].x, sightPoly[0].y);
+        for (let i = 1; i < sightPoly.length; i++) {
+          ctx.lineTo(sightPoly[i].x, sightPoly[i].y);
+        }
+        ctx.closePath();
+
+        const grad = ctx.createRadialGradient(
+          police.x, police.y, 10,
+          police.x, police.y, police.viewDist
+        );
+        grad.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+        grad.addColorStop(0.7, 'rgba(250, 204, 21, 0.22)');
+        grad.addColorStop(1, 'rgba(234, 179, 8, 0.02)');
+
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw Thieves (Human Top-Down Sprites)
+      thieves.forEach(t => {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+
+        // Striped Body Circle
+        ctx.fillStyle = '#f87171';
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White/Black Striped Pattern
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-t.radius + 2, -5, (t.radius - 2) * 2, 3);
+        ctx.fillRect(-t.radius + 2, 2, (t.radius - 2) * 2, 3);
+
+        // Thief Beanie Cap
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Immobilized / Wrapped State
+        if (t.isCaught) {
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(0, 0, t.radius + 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.font = 'bold 15px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('😵', 0, -t.radius - 6);
+        }
+
+        ctx.restore();
+      });
+
+      // Draw Flying Ropes
+      ropes.forEach(r => {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      // Draw Police Officer (Human Top-Down Sprite)
+      ctx.save();
+      ctx.translate(police.x, police.y);
+      ctx.rotate(police.angle);
+
+      // Police Blue Uniform Base
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.arc(0, 0, police.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Officer Cap Peak
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(police.radius * 0.3, 0, police.radius * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Police Gold Badge Dot
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(police.radius * 0.55, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Update Top Header HUD Stats
+    function updateHUD() {
+      document.getElementById('level-txt').textContent = `${level} / ${MAX_LEVEL}`;
+      const caughtCount = thieves.filter(t => t.isCaught).length;
+      document.getElementById('caught-txt').textContent = `${caughtCount} / ${TOTAL_THIEVES}`;
+      document.getElementById('rope-txt').textContent = `${remainingRopes} / ${MAX_ROPES}`;
+
+      const mins = String(Math.floor(timeRemaining / 60)).padStart(2, '0');
+      const secs = String(timeRemaining % 60).padStart(2, '0');
+      document.getElementById('time-txt').textContent = `${mins}:${secs}`;
+    }
+
+    // Check Victory / Next Level
+    function checkWinCondition() {
+      const allCaught = thieves.every(t => t.isCaught);
+      if (allCaught) {
+        if (level < MAX_LEVEL) {
+          showModal(
+            `🎉 레벨 ${level} 클리어!`,
+            `모든 도둑을 잡았습니다!<br>다음 레벨에서는 도둑들이 더욱 빨라집니다.`,
+            `레벨 ${level + 1} 도전하기`,
+            '🏆',
+            () => {
+              initLevel(level + 1);
+              startTimer();
+            }
+          );
+        } else {
+          showModal(
+            `🏆 최종 승리!`,
+            `축하합니다! 5개 레벨의 모든 도둑을 전부 잡으셨습니다!<br>최고의 특수 경찰관입니다!`,
+            `처음부터 다시 시작`,
+            '🥇',
+            () => {
+              initLevel(1);
+              startTimer();
+            }
+          );
+        }
+      }
+    }
+
+    // Show Custom Interactive Modal
+    function showModal(title, descHTML, btnText, iconEmoji, onClickAction) {
+      isGameRunning = false;
+      clearInterval(timerInterval);
+
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').innerHTML = descHTML;
+      document.getElementById('modal-icon').textContent = iconEmoji || '👮';
+
+      const btn = document.getElementById('modal-btn');
+      btn.textContent = btnText;
+      btn.onclick = () => {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        isGameRunning = true;
+        if (onClickAction) onClickAction();
+      };
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    // Start 120s Timer Counter
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!isGameRunning) return;
+        timeRemaining--;
+        updateHUD();
+
+        if (timeRemaining <= 0) {
+          const caught = thieves.filter(t => t.isCaught).length;
+          showModal(
+            `⏰ 시간 초과!`,
+            `2분 제한시간이 종료되었습니다.<br>검거한 도둑: <b class="text-sky-400">${caught} / ${TOTAL_THIEVES}</b>`,
+            `다시 시도하기`,
+            '⏳',
+            () => {
+              initLevel(level);
+              startTimer();
+            }
+          );
+        }
+      }, 1000);
+    }
+
+    // Animation Loop
+    function gameLoop() {
+      update();
+      draw();
+      gameLoopReq = requestAnimationFrame(gameLoop);
+    }
+
+    // Keyboard Listeners
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      keys[e.code] = true;
+      if (e.code === 'KeyZ') throwRope();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    // Touch Controls Support
+    const bindTouch = (id, code) => {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); keys[code] = true; };
+      const end = (e) => { e.preventDefault(); keys[code] = false; };
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('touchstart', start);
+      el.addEventListener('touchend', end);
+    };
+
+    bindTouch('btn-left', 'ArrowLeft');
+    bindTouch('btn-right', 'ArrowRight');
+    bindTouch('btn-up', 'ArrowUp');
+    bindTouch('btn-down', 'ArrowDown');
+
+    document.getElementById('btn-rope').onclick = (e) => {
+      e.preventDefault();
+      throwRope();
+    };
+
+    // Initial Engine Boot
+    initLevel(1);
+    gameLoop();
+
+    // Start Modal Action
+    document.getElementById('modal-btn').onclick = () => {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      isGameRunning = true;
+      startTimer();
+    };
+  </script>
+</body>
+</html>

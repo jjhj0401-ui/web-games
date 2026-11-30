@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>바이브 우주 슈팅 - 우주선 진화 대작전!</title>
+  
+  <!-- Tailwind CSS & Font Awesome & Google Fonts (Jua & Pretendard) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #030712;
+      color: #ffffff;
+      overflow: hidden;
+    }
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+    .glow-cyan {
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.6);
+    }
+    .glow-purple {
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.6);
+    }
+    .text-glow {
+      text-shadow: 0 0 8px currentColor;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-2 sm:p-4">
+
+  <!-- 🚀 게임 전체 컨테이너 -->
+  <div class="relative w-full max-w-md h-[92vh] max-h-[780px] bg-slate-950 rounded-2xl overflow-hidden border-2 border-cyan-500/50 shadow-2xl flex flex-col">
+    
+    <!-- 📊 상단 HUD (체력, 레벨, 점수, 음소거) -->
+    <div class="w-full bg-slate-900/90 p-3 flex justify-between items-center border-b border-cyan-500/30 z-10 shrink-0">
+      <!-- HP 바 & 레벨 배지 -->
+      <div class="flex items-center gap-2">
+        <div id="shipLevelBadge" class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-bold text-xs font-jua glow-cyan">
+          LV.1
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400 font-bold flex justify-between">
+            <span>체력 (HP)</span>
+            <span id="hpText" class="text-cyan-400">100/100</span>
+          </div>
+          <div class="w-24 sm:w-28 bg-slate-800 h-3 rounded-full overflow-hidden border border-slate-700">
+            <div id="hpBar" class="bg-gradient-to-r from-red-500 via-yellow-400 to-emerald-400 h-full w-full transition-all duration-200"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 점수판 & 사운드 버튼 -->
+      <div class="text-right flex items-center gap-2">
+        <div>
+          <div class="text-[10px] text-cyan-300 font-bold">최고: <span id="highScoreText">0</span></div>
+          <div class="text-base sm:text-lg font-black text-yellow-300 tracking-wider font-jua">
+            <span id="scoreText">0</span><span class="text-xs text-yellow-400">점</span>
+          </div>
+        </div>
+        <button id="soundToggleBtn" class="w-7 h-7 bg-slate-800 border border-slate-600 rounded-lg flex items-center justify-center text-cyan-400 active:scale-95 text-xs">
+          <i id="soundIcon" class="fa-solid fa-volume-high"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 🎁 아이템 카운터 & 🔥 피버 게이지 표시줄 -->
+    <div id="buffContainer" class="w-full bg-slate-950 px-3 py-1.5 flex justify-between items-center text-[11px] font-bold border-b border-cyan-500/20 shrink-0">
+      <div id="itemCounterText" class="text-yellow-300 flex items-center gap-1 font-jua">
+        <span class="text-amber-400 text-sm">🎁</span> 아이템까지: <span id="killCountSpan" class="text-cyan-300">20</span>/20마리
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-[10px] text-orange-400 font-black">🔥 FEVER</span>
+        <div class="w-16 bg-slate-800 h-2 rounded-full overflow-hidden border border-orange-500/50">
+          <div id="feverBar" class="bg-gradient-to-r from-amber-400 to-red-500 h-full w-0 transition-all duration-100"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🌌 [게임 캔버스 영역] -->
+    <div class="relative flex-1 w-full overflow-hidden">
+      <canvas id="gameCanvas" class="w-full h-full block bg-slate-950"></canvas>
+
+      <!-- ⚠️ [스마트 보스 경고 시스템 래퍼 (글자 겹침 방지!)] -->
+      <div id="warningBanner" class="hidden absolute top-1/4 left-0 right-0 z-30 pointer-events-none flex flex-col items-center justify-center py-3 bg-red-950/80 border-y-2 border-red-500 backdrop-blur-sm animate-pulse">
+        <div id="warningTitle" class="text-xl sm:text-2xl font-black text-red-400 tracking-wider font-jua text-glow"></div>
+        <div id="warningSubtitle" class="text-xs text-yellow-300 font-bold mt-1"></div>
+      </div>
+
+      <!-- 🎮 [시작 오버레이 화면] -->
+      <div id="startOverlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+        <div class="w-16 h-16 rounded-2xl bg-cyan-500/20 border-2 border-cyan-400 flex items-center justify-center text-cyan-400 text-3xl mb-3 animate-bounce glow-cyan">
+          <i class="fa-solid fa-shuttle-space"></i>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-yellow-300 font-jua mb-2">
+          바이브 우주 슈팅!
+        </h1>
+        <p class="text-xs text-slate-300 mb-5 leading-relaxed">
+          화살표키 / WASD / 터치 드래그로 전후좌우 자유 이동!<br>
+          <span class="text-yellow-300 font-bold">👾 적 20마리 처치 시 아이템 100% 드롭!</span><br>
+          <span class="text-orange-400 font-bold">💥 5,000점: 중간 보스 / 10,000점: 대왕 UFO</span>
+        </p>
+
+        <button id="startBtn" class="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-lg rounded-xl shadow-lg glow-cyan active:scale-95 transition-all font-jua">
+          🚀 우주선 출격하기!
+        </button>
+      </div>
+
+      <!-- ☠️ [게임 오버 오버레이 화면] -->
+      <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+        <div class="text-red-500 text-5xl mb-2 animate-pulse">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h2 class="text-2xl font-black text-red-400 font-jua mb-1">우주선 격추됨!</h2>
+        <p id="newRecordTag" class="hidden text-xs text-yellow-300 font-bold mb-2 animate-bounce">🎉 최고 기록 경신!</p>
+        
+        <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-700 w-full mb-5 text-sm">
+          <div class="flex justify-between py-1 border-b border-slate-800">
+            <span class="text-slate-400">최종 점수:</span>
+            <span id="finalScoreText" class="font-bold text-yellow-300 font-jua text-base">0점</span>
+          </div>
+          <div class="flex justify-between py-1">
+            <span class="text-slate-400">우주선 최종 단계:</span>
+            <span id="finalLevelText" class="font-bold text-cyan-300 font-jua">LV.1 기본선</span>
+          </div>
+        </div>
+
+        <button id="restartBtn" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-lg rounded-xl shadow-lg active:scale-95 transition-all font-jua">
+          🔄 다시 도전하기
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =================================================================
+    // 🎨 [어린이 코딩 꿀팁] 아래 숫자를 수정하면 나만의 우주선 규칙으로 바뀌어!
+    // =================================================================
+    const PLAYER_START_HP = 100;         // 시작 체력 (100)
+    const HIT_DAMAGE = 5;                // 피격 시 차감 HP (-5)
+    const ITEM_EVERY_KILLS = 20;         // 🎁 정확히 20마리 물리칠 때마다 아이템 1개 드롭!
+    
+    // 보스 출현 점수 규칙 (서로 절대 겹치지 않도록 깔끔하게 분리!)
+    const MID_BOSS_FIRST_SCORE = 5000;   // 중간 보스 첫 출현 점수 (5,000점)
+    const BOSS_FIRST_SCORE = 10000;      // 대왕 UFO 첫 출현 점수 (10,000점)
+    const SCORE_STEP = 10000;            // 이후 등장 간격 (10,000점마다!)
+
+    const BOSS_BASE_HP = 3000;           // 대왕 UFO 기본 체력
+    const MID_BOSS_BASE_HP = 800;        // 중간 보스 기본 체력
+    const INITIAL_ENEMY_COUNT = 10;      // 시작 시 적 수
+
+    // ==========================================
+    // ⚙️ 1. 게임 시스템 변수
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreText = document.getElementById('scoreText');
+    const highScoreText = document.getElementById('highScoreText');
+    const hpBar = document.getElementById('hpBar');
+    const hpText = document.getElementById('hpText');
+    const shipLevelBadge = document.getElementById('shipLevelBadge');
+    const killCountSpan = document.getElementById('killCountSpan');
+    const feverBar = document.getElementById('feverBar');
+    
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalScoreText = document.getElementById('finalScoreText');
+    const finalLevelText = document.getElementById('finalLevelText');
+    const newRecordTag = document.getElementById('newRecordTag');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const soundIcon = document.getElementById('soundIcon');
+
+    let score = 0;
+    let highScore = localStorage.getItem('vibe_space_highscore_v4') || 0;
+    highScoreText.innerText = highScore;
+
+    let gameState = 'START';
+    let animationFrameId = null;
+    let spawnTimer = 0;
+    let turretSpawnTimer = 0;
+    
+    let bossCount = 0;          // 대왕 UFO 출현 횟수
+    let midBossCount = 0;       // 중간 보스 출현 횟수
+    let nextBossScore = BOSS_FIRST_SCORE;
+    let nextMidBossScore = MID_BOSS_FIRST_SCORE;
+
+    let totalKilledEnemies = 0; // 처치한 적 총 개수 (20마리 카운트용)
+    let soundMuted = false;
+
+    // 피버 모드
+    let feverGauge = 0;
+    let feverTimer = 0;
+    let isFeverActive = false;
+
+    // ==========================================
+    // 🔊 2. 사운드 마법 (Web Audio API)
+    // ==========================================
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function playSound(type) {
+      if (soundMuted || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'laser') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(800, now);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+          osc.start(now); osc.stop(now + 0.08);
+        } else if (type === 'explosion') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.exponentialRampToValueAtTime(30, now + 0.25);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+          osc.start(now); osc.stop(now + 0.25);
+        } else if (type === 'item') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523, now);
+          osc.frequency.setValueAtTime(659, now + 0.08);
+          osc.frequency.setValueAtTime(783, now + 0.16);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+          osc.start(now); osc.stop(now + 0.25);
+        } else if (type === 'hit') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+          osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'boss') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(100, now);
+          osc.frequency.linearRampToValueAtTime(250, now + 0.4);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+          osc.start(now); osc.stop(now + 0.4);
+        }
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // ⚠️ 3. 경고 메시지 래퍼 (글자 겹침 100% 방지)
+    // ==========================================
+    let warningTimeout = null;
+    function triggerWarning(title, subtitle) {
+      playSound('boss');
+      const warningBanner = document.getElementById('warningBanner');
+      document.getElementById('warningTitle').innerText = title;
+      document.getElementById('warningSubtitle').innerText = subtitle;
+      
+      warningBanner.classList.remove('hidden');
+
+      if (warningTimeout) clearTimeout(warningTimeout);
+      warningTimeout = setTimeout(() => {
+        warningBanner.classList.add('hidden');
+      }, 2600);
+    }
+
+    // ==========================================
+    // 🚀 4. 내 우주선 객체 및 이동 로직
+    // ==========================================
+    const player = {
+      x: 0,
+      y: 0,
+      width: 38,
+      height: 44,
+      speed: 5.5,
+      hp: PLAYER_START_HP,
+      maxHp: PLAYER_START_HP,
+      level: 1,               // 1 ~ 3 단계 진화
+      shieldActive: false,
+      shieldTimer: 0,
+      invulnerableTimer: 0,
+      autoFireTimer: 0,
+      autoFireSpeed: 8
+    };
+
+    const keys = {
+      ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false,
+      KeyA: false, KeyD: false, KeyW: false, KeyS: false
+    };
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      if (gameState === 'START') {
+        player.x = canvas.width / 2;
+        player.y = canvas.height - 140;
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('keydown', (e) => {
+      if (keys.hasOwnProperty(e.code)) keys[e.code] = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+    });
+
+    let isDragging = false;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+
+    function handlePointerDown(e) {
+      if (gameState !== 'PLAYING') return;
+      isDragging = true;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      lastTouchX = clientX;
+      lastTouchY = clientY;
+    }
+
+    function handlePointerMove(e) {
+      if (!isDragging || gameState !== 'PLAYING') return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+      player.x += (clientX - lastTouchX);
+      player.y += (clientY - lastTouchY);
+
+      player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
+      player.y = Math.max(70, Math.min(canvas.height - 40, player.y));
+
+      lastTouchX = clientX;
+      lastTouchY = clientY;
+    }
+
+    function handlePointerUp() { isDragging = false; }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    canvas.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown);
+    canvas.addEventListener('touchmove', handlePointerMove);
+    window.addEventListener('touchend', handlePointerUp);
+
+    // ==========================================
+    // ⚔️ 5. 게임 오브젝트 배열들
+    // ==========================================
+    let bullets = [];
+    let enemyBullets = [];
+    let enemies = [];
+    let turrets = [];
+    let items = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    let midBoss = null;
+    let boss = null;
+
+    // ==========================================
+    // 🔫 6. 발사 로직
+    // ==========================================
+    function fireWeapon() {
+      initAudio();
+      playSound('laser');
+
+      const laserColor = isFeverActive ? `hsl(${(Date.now() / 2) % 360}, 100%, 65%)` : null;
+
+      if (player.level === 1) {
+        const d = isFeverActive ? 22 : 14;
+        bullets.push({ x: player.x - 10, y: player.y - 12, vx: 0, vy: -14, width: 4, height: 18, color: laserColor || '#38bdf8', damage: d });
+        bullets.push({ x: player.x + 10, y: player.y - 12, vx: 0, vy: -14, width: 4, height: 18, color: laserColor || '#38bdf8', damage: d });
+      } else if (player.level === 2) {
+        const d = isFeverActive ? 25 : 16;
+        bullets.push({ x: player.x, y: player.y - 18, vx: 0, vy: -16, width: 6, height: 20, color: laserColor || '#f97316', damage: d });
+        bullets.push({ x: player.x - 14, y: player.y - 8, vx: -1.2, vy: -15, width: 5, height: 18, color: laserColor || '#fba518', damage: d - 2 });
+        bullets.push({ x: player.x + 14, y: player.y - 8, vx: 1.2, vy: -15, width: 5, height: 18, color: laserColor || '#fba518', damage: d - 2 });
+      } else if (player.level === 3) {
+        const d = isFeverActive ? 28 : 18;
+        [-2.2, -1.0, 0, 1.0, 2.2].forEach(vx => {
+          bullets.push({
+            x: player.x, y: player.y - 20,
+            vx: vx, vy: -16,
+            width: 5, height: 22,
+            color: laserColor || '#eab308', damage: d
+          });
+        });
+        if (Math.random() < 0.35) {
+          bullets.push({ x: player.x - 18, y: player.y, vx: -2.5, vy: -6, width: 6, height: 12, color: '#c084fc', damage: 15, isHoming: true });
+          bullets.push({ x: player.x + 18, y: player.y, vx: 2.5, vy: -6, width: 6, height: 12, color: '#c084fc', damage: 15, isHoming: true });
+        }
+      }
+    }
+
+    // ==========================================
+    // 👾 7. 적 / 터렛 / 보스 생성
+    // ==========================================
+    function spawnEnemy(startYOverride = null) {
+      const rand = Math.random();
+      let type = 'miniUfo'; // 기본 적: 미니 UFO!
+      if (rand < 0.20) type = 'goldenSpeeder';
+      else if (rand < 0.50) type = 'alienFighter';
+
+      const size = type === 'miniUfo' ? 22 : (type === 'goldenSpeeder' ? 16 : 24);
+      const spawnY = startYOverride !== null ? startYOverride : -size - Math.random() * 60;
+
+      enemies.push({
+        type: type,
+        x: Math.random() * (canvas.width - size * 2.5) + size,
+        y: spawnY,
+        size: size,
+        hp: type === 'goldenSpeeder' ? 35 : (type === 'miniUfo' ? 55 : 85),
+        maxHp: type === 'goldenSpeeder' ? 35 : (type === 'miniUfo' ? 55 : 85),
+        speedY: type === 'goldenSpeeder' ? 4.2 : (type === 'miniUfo' ? Math.random() * 1.5 + 1.6 : Math.random() * 1.2 + 1.1),
+        speedX: type === 'goldenSpeeder' ? (Math.random() - 0.5) * 3.5 : (Math.random() - 0.5) * 1.5,
+        hitFlash: 0
+      });
+    }
+
+    function spawnTurret() {
+      const side = Math.random() < 0.5 ? 'left' : 'right';
+      turrets.push({
+        side: side,
+        x: side === 'left' ? 16 : canvas.width - 16,
+        y: -30,
+        size: 18,
+        hp: 90,
+        maxHp: 90,
+        speedY: 1.2,
+        attackTimer: 0,
+        hitFlash: 0
+      });
+    }
+
+    // 👾 중간 보스 생성 (5,000점 / 15,000점 / 25,000점...)
+    function spawnMidBoss() {
+      if (midBoss) return;
+      midBossCount++;
+
+      const currentHp = MID_BOSS_BASE_HP + (midBossCount - 1) * 600;
+
+      midBoss = {
+        x: canvas.width / 2,
+        y: -70,
+        targetY: 100,
+        width: 110,
+        height: 55,
+        hp: currentHp,
+        maxHp: currentHp,
+        level: midBossCount,
+        speedX: 2.5 + (midBossCount - 1) * 0.3,
+        attackTimer: 0,
+        hitFlash: 0
+      };
+
+      triggerWarning(`⚠️ WARNING!`, `중간 보스 LV.${midBossCount} 출현!`);
+    }
+
+    // 👑 대왕 UFO 보스 생성 (10,000점 / 20,000점 / 30,000점...)
+    function spawnBoss() {
+      if (boss) return;
+      bossCount++;
+
+      const currentHp = BOSS_BASE_HP + (bossCount - 1) * 1800;
+
+      boss = {
+        x: canvas.width / 2,
+        y: -100,
+        targetY: 110,
+        width: 150,
+        height: 65,
+        hp: currentHp,
+        maxHp: currentHp,
+        level: bossCount,
+        speedX: 2.2 + (bossCount - 1) * 0.4,
+        attackTimer: 0,
+        isCharging: false,
+        hitFlash: 0
+      };
+
+      triggerWarning(`👑 WARNING!`, `대왕 UFO 보스 LV.${bossCount} 출현!`);
+    }
+
+    // 🎁 적 20마리 소탕 시 100% 아이템 드롭!
+    function checkKillAndDropItem(x, y) {
+      totalKilledEnemies++;
+      const remain = ITEM_EVERY_KILLS - (totalKilledEnemies % ITEM_EVERY_KILLS);
+      killCountSpan.innerText = remain === ITEM_EVERY_KILLS ? 20 : remain;
+
+      if (totalKilledEnemies % ITEM_EVERY_KILLS === 0) {
+        let type = 'core';
+        const r = Math.random();
+        if (player.level >= 3) {
+          type = r < 0.5 ? 'heal' : 'shield';
+        } else {
+          if (r < 0.6) type = 'core';
+          else if (r < 0.8) type = 'heal';
+          else type = 'shield';
+        }
+
+        items.push({ x: x, y: y, type: type, size: 16, vy: 1.8 });
+
+        floatingTexts.push({
+          x: x, y: y - 10,
+          text: `🎁 20마리 소탕 선물!`,
+          color: '#fde047',
+          alpha: 1.8, vy: -1.0, fontSize: 13
+        });
+      }
+
+      // 피버 게이지 상승
+      if (!isFeverActive) {
+        feverGauge += 6;
+        if (feverGauge >= 100) {
+          feverGauge = 100;
+          isFeverActive = true;
+          feverTimer = 300; // 5초
+          playSound('item');
+          floatingTexts.push({
+            x: canvas.width / 2, y: canvas.height / 2,
+            text: "🌈 FEVER TIME! (점수 2배 + 무지개 레이저)",
+            color: "#f43f5e", alpha: 2.5, vy: -0.2, fontSize: 18
+          });
+        }
+      }
+      feverBar.style.width = `${feverGauge}%`;
+    }
+
+    // ==========================================
+    // 🔄 8. 프레임 업데이트 로직
+    // ==========================================
+    function update() {
+      if (gameState !== 'PLAYING') return;
+
+      // 1) 내 우주선 이동 (키보드)
+      if (keys.ArrowLeft || keys.KeyA) player.x -= player.speed;
+      if (keys.ArrowRight || keys.KeyD) player.x += player.speed;
+      if (keys.ArrowUp || keys.KeyW) player.y -= player.speed;
+      if (keys.ArrowDown || keys.KeyS) player.y += player.speed;
+
+      player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
+      player.y = Math.max(70, Math.min(canvas.height - 40, player.y));
+
+      // 무적 & 보호막 타이머
+      if (player.invulnerableTimer > 0) player.invulnerableTimer--;
+      if (player.shieldActive) {
+        player.shieldTimer--;
+        if (player.shieldTimer <= 0) player.shieldActive = false;
+      }
+
+      // 자동 총알 발사
+      player.autoFireTimer++;
+      if (player.autoFireTimer >= player.autoFireSpeed) {
+        fireWeapon();
+        player.autoFireTimer = 0;
+      }
+
+      // 피버 타이머
+      if (isFeverActive) {
+        feverTimer--;
+        feverGauge = (feverTimer / 300) * 100;
+        if (feverTimer <= 0) {
+          isFeverActive = false;
+          feverGauge = 0;
+        }
+        feverBar.style.width = `${feverGauge}%`;
+      }
+
+      // 2) 보스 등장 점수 체크 (깔끔 분리!)
+      if (score >= nextMidBossScore && !midBoss && !boss) {
+        spawnMidBoss();
+        nextMidBossScore += SCORE_STEP;
+      }
+      if (score >= nextBossScore && !boss && !midBoss) {
+        spawnBoss();
+        nextBossScore += SCORE_STEP;
+      }
+
+      // 3) 아군 총알 이동
+      bullets.forEach((b, index) => {
+        if (b.isHoming) {
+          let target = enemies[0] || midBoss || boss;
+          if (target) {
+            let dx = target.x - b.x;
+            let dy = target.y - b.y;
+            let angle = Math.atan2(dy, dx);
+            b.vx = Math.cos(angle) * 12;
+            b.vy = Math.sin(angle) * 12;
+          }
+        }
+        b.x += b.vx;
+        b.y += b.vy;
+
+        if (b.y < -30 || b.x < -20 || b.x > canvas.width + 20) {
+          bullets.splice(index, 1);
+        }
+      });
+
+      // 4) 적 스폰 & 이동
+      spawnTimer++;
+      if (spawnTimer > 45 && enemies.length < 14) {
+        spawnEnemy();
+        spawnTimer = 0;
+      }
+
+      turretSpawnTimer++;
+      if (turretSpawnTimer > 350) {
+        spawnTurret();
+        turretSpawnTimer = 0;
+      }
+
+      enemies.forEach((e, eIndex) => {
+        e.x += e.speedX;
+        e.y += e.speedY;
+
+        if (e.x < e.size || e.x > canvas.width - e.size) e.speedX *= -1;
+        if (e.hitFlash > 0) e.hitFlash--;
+
+        // 적 충돌 (나의 우주선)
+        if (Math.hypot(e.x - player.x, e.y - player.y) < e.size + player.width * 0.4) {
+          takeDamage(HIT_DAMAGE);
+          createExplosion(e.x, e.y, '#ef4444', 12);
+          enemies.splice(eIndex, 1);
+          return;
+        }
+
+        // 총알 충돌
+        bullets.forEach((b, bIndex) => {
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.size + b.width) {
+            e.hp -= b.damage;
+            e.hitFlash = 3;
+            createExplosion(b.x, b.y, b.color, 4);
+
+            if (!b.penetrates) bullets.splice(bIndex, 1);
+
+            if (e.hp <= 0) {
+              const gainedScore = (e.type === 'goldenSpeeder' ? 300 : 100) * (isFeverActive ? 2 : 1);
+              score += gainedScore;
+              scoreText.innerText = score;
+
+              playSound('explosion');
+              createExplosion(e.x, e.y, '#38bdf8', 16);
+              checkKillAndDropItem(e.x, e.y);
+              enemies.splice(eIndex, 1);
+            }
+          }
+        });
+
+        if (e.y > canvas.height + 40) enemies.splice(eIndex, 1);
+      });
+
+      // 5) 터렛 이동 & 공격
+      turrets.forEach((t, tIndex) => {
+        t.y += t.speedY;
+        t.attackTimer++;
+        if (t.hitFlash > 0) t.hitFlash--;
+
+        if (t.attackTimer > 90) {
+          const angle = Math.atan2(player.y - t.y, player.x - t.x);
+          enemyBullets.push({
+            x: t.x, y: t.y,
+            vx: Math.cos(angle) * 4.5, vy: Math.sin(angle) * 4.5,
+            size: 4, color: '#f97316'
+          });
+          t.attackTimer = 0;
+        }
+
+        bullets.forEach((b, bIndex) => {
+          if (Math.hypot(t.x - b.x, t.y - b.y) < t.size + b.width) {
+            t.hp -= b.damage;
+            t.hitFlash = 3;
+            bullets.splice(bIndex, 1);
+
+            if (t.hp <= 0) {
+              score += 250 * (isFeverActive ? 2 : 1);
+              scoreText.innerText = score;
+              playSound('explosion');
+              createExplosion(t.x, t.y, '#f97316', 15);
+              checkKillAndDropItem(t.x, t.y);
+              turrets.splice(tIndex, 1);
+            }
+          }
+        });
+
+        if (t.y > canvas.height + 40) turrets.splice(tIndex, 1);
+      });
+
+      // 6) 중간 보스 업데이트
+      if (midBoss) {
+        if (midBoss.y < midBoss.targetY) midBoss.y += 2;
+        else {
+          midBoss.x += midBoss.speedX;
+          if (midBoss.x < 60 || midBoss.x > canvas.width - 60) midBoss.speedX *= -1;
+        }
+        if (midBoss.hitFlash > 0) midBoss.hitFlash--;
+
+        midBoss.attackTimer++;
+        if (midBoss.attackTimer > 70) {
+          [-0.3, 0, 0.3].forEach(angleOffset => {
+            const angle = Math.atan2(player.y - midBoss.y, player.x - midBoss.x) + angleOffset;
+            enemyBullets.push({
+              x: midBoss.x, y: midBoss.y + 20,
+              vx: Math.cos(angle) * 5, vy: Math.sin(angle) * 5,
+              size: 5, color: '#ea580c'
+            });
+          });
+          midBoss.attackTimer = 0;
+        }
+
+        bullets.forEach((b, bIndex) => {
+          if (Math.abs(b.x - midBoss.x) < midBoss.width / 2 && Math.abs(b.y - midBoss.y) < midBoss.height / 2) {
+            midBoss.hp -= b.damage;
+            midBoss.hitFlash = 3;
+            bullets.splice(bIndex, 1);
+
+            if (midBoss.hp <= 0) {
+              score += 1500 * (isFeverActive ? 2 : 1);
+              scoreText.innerText = score;
+              playSound('explosion');
+              createExplosion(midBoss.x, midBoss.y, '#ea580c', 35);
+              checkKillAndDropItem(midBoss.x, midBoss.y);
+              midBoss = null;
+            }
+          }
+        });
+      }
+
+      // 7) 대왕 UFO 보스 업데이트
+      if (boss) {
+        if (boss.y < boss.targetY) boss.y += 2;
+        else {
+          boss.x += boss.speedX;
+          if (boss.x < 80 || boss.x > canvas.width - 80) boss.speedX *= -1;
+        }
+        if (boss.hitFlash > 0) boss.hitFlash--;
+
+        boss.attackTimer++;
+        if (boss.attackTimer > 240) boss.isCharging = true;
+
+        if (boss.attackTimer > 300) { // 5초마다 강력 8방향 탄막!
+          playSound('boss');
+          for (let i = 0; i < 8 + boss.level * 2; i++) {
+            const angle = (Math.PI * 2 / (8 + boss.level * 2)) * i;
+            enemyBullets.push({
+              x: boss.x, y: boss.y,
+              vx: Math.cos(angle) * 4.5, vy: Math.sin(angle) * 4.5,
+              size: 6, color: '#ef4444'
+            });
+          }
+          boss.isCharging = false;
+          boss.attackTimer = 0;
+        }
+
+        bullets.forEach((b, bIndex) => {
+          if (Math.abs(b.x - boss.x) < boss.width / 2 && Math.abs(b.y - boss.y) < boss.height / 2) {
+            boss.hp -= b.damage;
+            boss.hitFlash = 3;
+            bullets.splice(bIndex, 1);
+
+            if (boss.hp <= 0) {
+              score += 3500 * (isFeverActive ? 2 : 1);
+              scoreText.innerText = score;
+              playSound('explosion');
+              createExplosion(boss.x, boss.y, '#a855f7', 50);
+              checkKillAndDropItem(boss.x, boss.y);
+              boss = null;
+            }
+          }
+        });
+      }
+
+      // 8) 적 총알 이동 & 플레이어 피격
+      enemyBullets.forEach((eb, index) => {
+        eb.x += eb.vx;
+        eb.y += eb.vy;
+
+        if (Math.hypot(eb.x - player.x, eb.y - player.y) < eb.size + player.width * 0.35) {
+          takeDamage(HIT_DAMAGE);
+          enemyBullets.splice(index, 1);
+          return;
+        }
+
+        if (eb.y > canvas.height + 20 || eb.x < -20 || eb.x > canvas.width + 20) {
+          enemyBullets.splice(index, 1);
+        }
+      });
+
+      // 9) 아이템 획득
+      items.forEach((it, index) => {
+        it.y += it.vy;
+
+        if (Math.hypot(it.x - player.x, it.y - player.y) < it.size + player.width * 0.4) {
+          playSound('item');
+          if (it.type === 'core') {
+            if (player.level < 3) player.level++;
+            shipLevelBadge.innerText = `LV.${player.level}`;
+            floatingTexts.push({ x: player.x, y: player.y - 20, text: `🌟 우주선 LV.${player.level} 진화!`, color: '#fde047', alpha: 2.0, vy: -1.0, fontSize: 16 });
+          } else if (it.type === 'heal') {
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            updateHpDisplay();
+            floatingTexts.push({ x: player.x, y: player.y - 20, text: `💖 체력 +25 회복!`, color: '#4ade80', alpha: 2.0, vy: -1.0, fontSize: 16 });
+          } else if (it.type === 'shield') {
+            player.shieldActive = true;
+            player.shieldTimer = 300; // 5초
+            floatingTexts.push({ x: player.x, y: player.y - 20, text: `🛡️ 무적 보호막 발동!`, color: '#38bdf8', alpha: 2.0, vy: -1.0, fontSize: 16 });
+          }
+          items.splice(index, 1);
+        } else if (it.y > canvas.height + 30) {
+          items.splice(index, 1);
+        }
+      });
+    }
+
+    // 데미지 처리
+    function takeDamage(dmg) {
+      if (player.shieldActive || player.invulnerableTimer > 0) return;
+
+      player.hp -= dmg;
+      player.invulnerableTimer = 60; // 1초간 피격 무적
+      playSound('hit');
+      updateHpDisplay();
+
+      floatingTexts.push({
+        x: player.x, y: player.y - 15,
+        text: `-${dmg} HP`, color: '#ef4444',
+        alpha: 2.0, vy: -1.2, fontSize: 16
+      });
+
+      if (player.hp <= 0) gameOver();
+    }
+
+    function updateHpDisplay() {
+      const pct = Math.max(0, (player.hp / player.maxHp) * 100);
+      hpBar.style.width = `${pct}%`;
+      hpText.innerText = `${Math.max(0, player.hp)}/${player.maxHp}`;
+    }
+
+    function createExplosion(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: x, y: y,
+          vx: (Math.random() - 0.5) * 8,
+          vy: (Math.random() - 0.5) * 8,
+          size: Math.random() * 4 + 2,
+          color: color,
+          alpha: 1.0,
+          decay: Math.random() * 0.04 + 0.02
+        });
+      }
+    }
+
+    // ==========================================
+    // 🎨 9. 캔버스 그래픽 렌더링 (미니UFO & 보스 디자인 대폭 업그레이드!)
+    // ==========================================
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 우주 별빛 배경
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 30; i++) {
+        const x = (Math.sin(i * 99 + Date.now() * 0.0005) * 0.5 + 0.5) * canvas.width;
+        const y = ((i * 35 + Date.now() * 0.05) % canvas.height);
+        ctx.globalAlpha = Math.random() * 0.5 + 0.3;
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 1) 플레이어 우주선
+      if (gameState === 'PLAYING') {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+
+        if (player.invulnerableTimer % 6 > 3) ctx.globalAlpha = 0.4;
+
+        if (player.shieldActive) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 32, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.fill(); ctx.stroke();
+        }
+
+        // 엔진 불꽃
+        const flameLen = 12 + Math.random() * 8;
+        ctx.fillStyle = isFeverActive ? '#f43f5e' : '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(-7, 16); ctx.lineTo(0, 16 + flameLen); ctx.lineTo(7, 16);
+        ctx.closePath(); ctx.fill();
+
+        if (player.level === 1) {
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.moveTo(0, -22); ctx.lineTo(18, 14); ctx.lineTo(8, 18); ctx.lineTo(-8, 18); ctx.lineTo(-18, 14);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath(); ctx.ellipse(0, -4, 4, 8, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (player.level === 2) {
+          ctx.fillStyle = '#ea580c';
+          ctx.beginPath();
+          ctx.moveTo(0, -26); ctx.lineTo(22, 12); ctx.lineTo(14, 20); ctx.lineTo(0, 10); ctx.lineTo(-14, 20); ctx.lineTo(-22, 12);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.ellipse(0, -6, 5, 9, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#ca8a04';
+          ctx.beginPath();
+          ctx.moveTo(0, -30); ctx.lineTo(26, 16); ctx.lineTo(16, 22); ctx.lineTo(0, 12); ctx.lineTo(-16, 22); ctx.lineTo(-26, 16);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(0, -5, 6, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      // 2) 아군 총알
+      bullets.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 8;
+        ctx.fillRect(b.x - b.width / 2, b.y, b.width, b.height);
+        ctx.shadowBlur = 0;
+      });
+
+      // 3) 적 우주선들 (미니 UFO 고화질 렌더링!)
+      enemies.forEach(e => {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        if (e.hitFlash > 0) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(0, 0, e.size, 0, Math.PI * 2); ctx.fill();
+        } else if (e.type === 'miniUfo') {
+          // 🛸 미니 UFO: 은빛 메탈 원반 + 네온 링 + 투명 돔 속 외계인!
+          ctx.strokeStyle = '#06b6d4';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(0, 2, e.size * 1.25, e.size * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+
+          let grad = ctx.createLinearGradient(0, -e.size * 0.5, 0, e.size * 0.5);
+          grad.addColorStop(0, '#cbd5e1'); grad.addColorStop(0.5, '#f8fafc'); grad.addColorStop(1, '#64748b');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.ellipse(0, 0, e.size * 1.15, e.size * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+
+          // 회전 LED 전등
+          for (let i = 0; i < 6; i++) {
+            let angle = (Date.now() * 0.004) + (i * Math.PI / 3);
+            let lx = Math.cos(angle) * e.size * 0.85;
+            let ly = Math.sin(angle) * e.size * 0.35;
+            ctx.fillStyle = (i % 2 === 0) ? '#38bdf8' : '#a855f7';
+            ctx.beginPath(); ctx.arc(lx, ly, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+
+          // 투명 유리 돔
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(0, -e.size * 0.15, e.size * 0.55, Math.PI, 0); ctx.fill(); ctx.stroke();
+
+          // 귀여운 초록 외계인!
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(0, -e.size * 0.25, e.size * 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#000000';
+          ctx.beginPath(); ctx.arc(-e.size * 0.08, -e.size * 0.28, e.size * 0.07, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(e.size * 0.08, -e.size * 0.28, e.size * 0.07, 0, Math.PI * 2); ctx.fill();
+        } else if (e.type === 'goldenSpeeder') {
+          ctx.fillStyle = '#eab308';
+          ctx.beginPath();
+          ctx.moveTo(0, e.size * 1.3); ctx.lineTo(-e.size, -e.size); ctx.lineTo(0, -e.size * 0.3); ctx.lineTo(e.size, -e.size);
+          ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillStyle = '#0284c7';
+          ctx.beginPath();
+          ctx.moveTo(0, e.size); ctx.lineTo(-e.size * 1.2, -e.size * 0.8); ctx.lineTo(0, -e.size * 0.2); ctx.lineTo(e.size * 1.2, -e.size * 0.8);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // 4) 터렛
+      turrets.forEach(t => {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : '#f97316';
+        ctx.fillRect(-t.size / 2, -t.size / 2, t.size, t.size);
+        ctx.restore();
+      });
+
+      // 5) 중간 보스
+      if (midBoss) {
+        ctx.save();
+        ctx.translate(midBoss.x, midBoss.y);
+        ctx.fillStyle = midBoss.hitFlash > 0 ? '#ffffff' : '#ea580c';
+        ctx.beginPath();
+        ctx.moveTo(0, midBoss.height / 2);
+        ctx.lineTo(midBoss.width / 2, -midBoss.height / 2);
+        ctx.lineTo(-midBoss.width / 2, -midBoss.height / 2);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-40, -38, 80, 6);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(-40, -38, (midBoss.hp / midBoss.maxHp) * 80, 6);
+        ctx.restore();
+      }
+
+      // 6) 👑 대왕 UFO 보스 (회전 방어기어 + 코어 충전 웅장한 디자인!)
+      if (boss) {
+        ctx.save();
+        ctx.translate(boss.x, boss.y);
+
+        // 회전하는 외각 보라빛 방어 기어
+        const rot = Date.now() * 0.002;
+        ctx.save();
+        ctx.rotate(rot);
+        ctx.strokeStyle = boss.isCharging ? '#eab308' : '#a855f7';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, 0, boss.width * 0.52, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          let a = (i * Math.PI / 4);
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(Math.cos(a) * boss.width * 0.44 - 4, Math.sin(a) * boss.width * 0.44 - 4, 8, 8);
+        }
+        ctx.restore();
+
+        // 메인 원반 선체
+        let bossGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, boss.width * 0.5);
+        bossGrad.addColorStop(0, '#3b0764'); bossGrad.addColorStop(0.5, '#1e1b4b'); bossGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = bossGrad;
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 0, boss.width * 0.48, boss.height * 0.48, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 발광 에너지 코어
+        let coreGlow = (Math.sin(Date.now() * 0.01) + 1) * 0.5;
+        ctx.fillStyle = boss.isCharging ? '#facc15' : '#ec4899';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 15;
+        ctx.beginPath(); ctx.arc(0, 0, 14 + coreGlow * 6, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // 상단 거대 외계인 조종석
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.4)';
+        ctx.strokeStyle = '#c084fc';
+        ctx.beginPath(); ctx.ellipse(0, -boss.height * 0.2, boss.width * 0.22, boss.height * 0.25, 0, Math.PI, 0); ctx.fill(); ctx.stroke();
+
+        // 보스 외계인 눈빛
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath(); ctx.arc(0, -boss.height * 0.28, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(-3, -boss.height * 0.3, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3, -boss.height * 0.3, 2.5, 0, Math.PI * 2); ctx.fill();
+
+        // 대왕 보스 HP 바
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-60, -50, 120, 8);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-60, -50, (boss.hp / boss.maxHp) * 120, 8);
+        ctx.restore();
+      }
+
+      // 7) 적 총알
+      enemyBullets.forEach(eb => {
+        ctx.fillStyle = eb.color;
+        ctx.beginPath(); ctx.arc(eb.x, eb.y, eb.size, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // 8) 아이템 상자
+      items.forEach(it => {
+        ctx.save();
+        ctx.translate(it.x, it.y);
+        ctx.fillStyle = it.type === 'core' ? '#fde047' : (it.type === 'heal' ? '#4ade80' : '#60a5fa');
+        ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10;
+        ctx.fillRect(-10, -10, 20, 20);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px Pretendard';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(it.type === 'core' ? '★' : (it.type === 'heal' ? '♥' : '🛡'), 0, 1);
+        ctx.restore();
+      });
+
+      // 9) 파티클
+      particles.forEach((p, pIndex) => {
+        p.x += p.vx; p.y += p.vy; p.alpha -= p.decay;
+        if (p.alpha <= 0) particles.splice(pIndex, 1);
+        else {
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = p.alpha;
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+      });
+      ctx.globalAlpha = 1.0;
+
+      // 10) 플로팅 텍스트
+      floatingTexts.forEach((ft, ftIndex) => {
+        ft.y += ft.vy; ft.alpha -= 0.02;
+        if (ft.alpha <= 0) floatingTexts.splice(ftIndex, 1);
+        else {
+          ctx.fillStyle = ft.color;
+          ctx.font = `bold ${ft.fontSize || 14}px Pretendard`;
+          ctx.textAlign = 'center';
+          ctx.globalAlpha = ft.alpha;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+      });
+      ctx.globalAlpha = 1.0;
+    }
+
+    function gameLoop() {
+      update();
+      render();
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 🎮 10. 게임 시작 & 오버
+    // ==========================================
+    function startGame() {
+      initAudio();
+      gameState = 'PLAYING';
+      score = 0;
+      totalKilledEnemies = 0;
+      bossCount = 0;
+      midBossCount = 0;
+      nextBossScore = BOSS_FIRST_SCORE;
+      nextMidBossScore = MID_BOSS_FIRST_SCORE;
+
+      player.hp = PLAYER_START_HP;
+      player.level = 1;
+      player.shieldActive = false;
+      player.x = canvas.width / 2;
+      player.y = canvas.height - 140;
+
+      bullets = []; enemyBullets = []; enemies = []; turrets = []; items = []; particles = []; floatingTexts = [];
+      midBoss = null; boss = null;
+
+      scoreText.innerText = '0';
+      killCountSpan.innerText = '20';
+      shipLevelBadge.innerText = 'LV.1';
+      updateHpDisplay();
+
+      startOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+
+      for (let i = 0; i < INITIAL_ENEMY_COUNT; i++) spawnEnemy(Math.random() * -300);
+
+      if (!animationFrameId) gameLoop();
+    }
+
+    function gameOver() {
+      gameState = 'GAMEOVER';
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('vibe_space_highscore_v4', highScore);
+        highScoreText.innerText = highScore;
+        newRecordTag.classList.remove('hidden');
+      } else {
+        newRecordTag.classList.add('hidden');
+      }
+
+      finalScoreText.innerText = `${score}점`;
+      finalLevelText.innerText = `LV.${player.level} ${player.level === 1 ? '기본선' : (player.level === 2 ? '플라즈마선' : '전설선')}`;
+      gameOverOverlay.classList.remove('hidden');
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+
+    soundToggleBtn.addEventListener('click', () => {
+      soundMuted = !soundMuted;
+      soundIcon.className = soundMuted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+    });
+
+    resizeCanvas();
+  </script>
+</body>
+</html>
