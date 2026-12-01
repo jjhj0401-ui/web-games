@@ -18,11 +18,14 @@
     .screen h2 { color: var(--mint); margin: 0 0 16px; font-size: clamp(1.1rem,3vw,1.65rem); display: flex; align-items: center; gap: 14px; }
     .screen h2::after { content: ""; flex: 1; border-top: 3px dotted #655394; }
     .games { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-    .card { display: flex; align-items: center; gap: 9px; min-height: 60px; height: 100%; padding: 10px; background: #241d35; border: 2px solid #56436c; color: #f8f5ff; text-decoration: none; font-weight: 750; word-break: keep-all; }
-    .launch { color: var(--pink); font-size: .75rem; }
+    .card { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: start; gap: 10px; height: 100%; padding: 10px; background: #241d35; border: 2px solid #56436c; color: #f8f5ff; text-decoration: none; font-weight: 750; word-break: keep-all; }
+    .launch { grid-area: 2 / 2; color: var(--pink); font-size: .75rem; }
     .card:hover,.card:focus-visible { background: var(--mint); color: var(--ink); border-color: white; outline: 2px solid var(--mint); outline-offset: 1px; }
-    .card:hover .launch,.card:focus-visible .launch { color: var(--ink); }
-    .photo:empty,.description:empty { display: none; }
+    .card:hover .launch,.card:focus-visible .launch { grid-area: 2 / 2; color: var(--ink); }
+    .photo { grid-area: 1 / 1 / 2 / -1; aspect-ratio: 16 / 9; overflow: hidden; background: #171322; border: 1px dashed #78668b; }
+    .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .caption { grid-area: 2 / 1; }
+    .description { min-height: 2.8em; margin: 5px 0 0; font-size: .88rem; line-height: 1.4; font-weight: 400; }
     .deck { position: relative; height: clamp(72px,10vw,104px); background: var(--mint); border-bottom: 6px solid #319e91; clip-path: polygon(4% 0,96% 0,100% 100%,0 100%); }
     .stick { position: absolute; left: 17%; bottom: 16%; width: 11%; height: 18%; border-radius: 50%; background: var(--ink); }
     .stick::before,.stick::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); border: 3px solid var(--ink); }
