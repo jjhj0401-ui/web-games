@@ -6,113 +6,131 @@
   <title>게임 모음집</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top left, #fbf7ff, transparent 65%), #e7dffc; color: #2d2143; font-family: system-ui, sans-serif; }
-    main { width: min(1240px, 91%); margin: auto; padding: clamp(32px, 6vw, 76px) 0; }
-    h1 { display: flex; align-items: center; gap: .32em; margin: 0 0 .65em; font-size: clamp(2.3rem, 5vw, 4rem); line-height: 1.15; letter-spacing: -.055em; }
-    h1::before { content: ""; width: .78em; height: .78em; background: #6945be; clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%); }
-    .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
-    .card { display: block; height: 100%; overflow: hidden; padding: 6px; border: 2px solid #fff; border-radius: 23px; background: white; color: inherit; text-decoration: none; box-shadow: 0 4px 0 #d2c6e6, 0 10px 24px #4f306210; }
-    .card:hover, .card:focus-visible { border-color: #7245ca; box-shadow: 0 4px 0 #7245ca; }
-    .card:focus-visible { outline: 3px solid #7245ca; outline-offset: 3px; }
-    .photo { aspect-ratio: 16 / 9; border-radius: 15px; background: #f1edf8; }
-    .caption { display: grid; grid-template-columns: 1fr auto; gap: 7px 8px; align-items: center; padding: 14px 10px 8px; }
-    h2 { margin: 0; font-size: 1.08rem; letter-spacing: -.035em; word-break: keep-all; }
-    .launch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #6945be; color: white; font: 22px/1 system-ui, sans-serif; }
-    .description { grid-column: 1 / -1; margin: 0; min-height: 2.8em; line-height: 1.4; }
-    @media (max-width: 980px) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .games { grid-template-columns: 1fr; gap: 18px; } }
-    @media (prefers-reduced-motion: no-preference) {
-      .card { transition: transform .15s, box-shadow .15s, border-color .15s; }
-      .card:hover, .card:focus-visible { transform: translateY(-3px); }
-      .card:active { transform: translateY(1px); }
-    }
+    :root { --mint: #63ffcf; --pink: #ffa6e8; --ink: #0c0c17; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 12px; background-color: #151125; background-image: radial-gradient(#706083 1px, transparent 1px), linear-gradient(160deg,#101422,#291237); background-size: 34px 34px, cover; font-family: system-ui,sans-serif; }
+    main { width: min(100%, 800px); filter: drop-shadow(0 14px 0 #080711); }
+    header { padding: 14px; border: 5px solid #090916; outline: 2px solid #44cddb; outline-offset: -7px; text-align: center; background: #111021; }
+    h1 { margin: 0; color: #ffe878; font: 1000 clamp(1.8rem,5vw,3.25rem)/1.2 system-ui,sans-serif; letter-spacing: -.05em; text-shadow: 3px 3px #705bc5; }
+    h1::before, h1::after { content: "✦"; font-size: .55em; color: var(--mint); margin: 0 .7em; vertical-align: middle; }
+    .hood { height: clamp(22px,4vw,44px); background: var(--mint); clip-path: polygon(0 0,100% 0,96% 100%,4% 100%); }
+    .bezel { margin: 0 4%; padding: clamp(10px,2vw,22px); border: 3px solid var(--ink); background: #f5f1e9; }
+    .screen { background: #100d1c; border: 5px solid #282333; border-radius: 30px; padding: clamp(14px,3vw,33px); box-shadow: inset 0 0 24px #000; }
+    .screen h2 { color: var(--mint); margin: 0 0 16px; font-size: clamp(1.1rem,3vw,1.65rem); display: flex; align-items: center; gap: 14px; }
+    .screen h2::after { content: ""; flex: 1; border-top: 3px dotted #655394; }
+    .games { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .card { display: flex; align-items: center; gap: 9px; min-height: 60px; height: 100%; padding: 10px; background: #241d35; border: 2px solid #56436c; color: #f8f5ff; text-decoration: none; font-weight: 750; word-break: keep-all; }
+    .launch { color: var(--pink); font-size: .75rem; }
+    .card:hover,.card:focus-visible { background: var(--mint); color: var(--ink); border-color: white; outline: 2px solid var(--mint); outline-offset: 1px; }
+    .card:hover .launch,.card:focus-visible .launch { color: var(--ink); }
+    .photo:empty,.description:empty { display: none; }
+    .deck { position: relative; height: clamp(72px,10vw,104px); background: var(--mint); border-bottom: 6px solid #319e91; clip-path: polygon(4% 0,96% 0,100% 100%,0 100%); }
+    .stick { position: absolute; left: 17%; bottom: 16%; width: 11%; height: 18%; border-radius: 50%; background: var(--ink); }
+    .stick::before,.stick::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); border: 3px solid var(--ink); }
+    .stick::before { bottom: 40%; width: 7px; height: 28px; border-radius: 8px; background: #fff9e7; }
+    .stick::after { bottom: 29px; width: 29px; height: 29px; border-radius: 50%; background: #ff5159; }
+    .buttons { position: absolute; left: 47%; top: 52%; width: 34px; height: 19px; border-radius: 50%; background: var(--pink); border: 2px solid var(--ink); box-shadow: 0 3px var(--ink),33px -15px 0 -2px var(--pink),33px -14px 0 1px var(--ink),66px 0 0 -2px var(--pink),66px 1px 0 1px var(--ink); }
+    .slot { position: absolute; right: 12%; top: 40%; width: 6%; height: 14px; border: 3px solid var(--ink); border-radius: 50%; background: #288f7e; transform: rotate(15deg); }
+    @media(max-width:620px) { body { padding: 14px 6px; } .games { grid-template-columns: 1fr; gap: 6px; } .card { min-height: 44px; } .screen { border-radius: 20px; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>게임 모음집</h1>
+    <header><h1>게임 모음집</h1></header>
+    <div class="hood" aria-hidden="true"></div>
+    <div class="bezel"><nav class="screen" aria-labelledby="select-title">
+    <h2 id="select-title">게임 선택</h2>
     <ul class="games">
       <li>
         <a class="card" href="강_준1.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>1인칭 도둑잡기</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>1인칭 도둑잡기</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="이_민.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>3D FPS Rivals</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>3D FPS Rivals</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="한_우.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>3D 추리 추격 게임</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>3D 추리 추격 게임</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="catch안_연%20(1).html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>도둑 잡기 (Cop vs Thief)</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>도둑 잡기 (Cop vs Thief)</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="code_기_랑.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>1억 원 행운의 복권 긁기</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>1억 원 행운의 복권 긁기</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="code_김_윤.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>바이브 우주 슈팅</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>바이브 우주 슈팅</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="code_이_소.html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>파스텔 하늘색 핀볼 레이스</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>파스텔 하늘색 핀볼 레이스</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
       <li>
         <a class="card" href="woo_shooting_game%20(1).html">
+          <span class="launch" aria-hidden="true">▶</span>
           <div class="photo"></div>
           <div class="caption">
-            <h2>민우의 협동 총싸움</h2>
-            <span class="launch" aria-hidden="true">→</span>
+            <span>민우의 협동 총싸움</span>
+
             <p class="description"></p>
           </div>
         </a>
       </li>
     </ul>
+    </nav></div>
+    <div class="deck" aria-hidden="true"><i class="stick"></i><i class="buttons"></i><i class="slot"></i></div>
   </main>
 </body>
 </html>
