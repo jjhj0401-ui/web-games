@@ -6,19 +6,26 @@
   <title>게임 모음집</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: #f7f7f2; color: #222922; font-family: system-ui, sans-serif; }
-    main { width: min(1200px, 91%); margin: 0 auto; padding: clamp(36px, 7vw, 88px) 0; }
-    h1 { margin: 0 0 28px; padding-bottom: 20px; border-bottom: 2px solid currentColor; font-size: clamp(2rem, 5vw, 4rem); letter-spacing: -.06em; }
-    .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 18px; }
-    .card { display: block; height: 100%; overflow: hidden; border: 1px solid #ccd2c9; border-radius: 14px; background: white; color: inherit; text-decoration: none; }
-    .card:hover, .card:focus-visible { border-color: #306b4e; box-shadow: 0 3px 14px #19372818; }
-    .card:focus-visible { outline: 3px solid #306b4e; outline-offset: 3px; }
-    .photo { aspect-ratio: 16 / 9; background: #e8ede6; }
-    .caption { padding: 16px 18px; }
-    h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.035em; }
-    .description { margin: 6px 0 0; min-height: 2.8em; line-height: 1.4; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top left, #fbf7ff, transparent 65%), #e7dffc; color: #2d2143; font-family: system-ui, sans-serif; }
+    main { width: min(1240px, 91%); margin: auto; padding: clamp(32px, 6vw, 76px) 0; }
+    h1 { display: flex; align-items: center; gap: .32em; margin: 0 0 .65em; font-size: clamp(2.3rem, 5vw, 4rem); line-height: 1.15; letter-spacing: -.055em; }
+    h1::before { content: ""; width: .78em; height: .78em; background: #6945be; clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%); }
+    .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+    .card { display: block; height: 100%; overflow: hidden; padding: 6px; border: 2px solid #fff; border-radius: 23px; background: white; color: inherit; text-decoration: none; box-shadow: 0 4px 0 #d2c6e6, 0 10px 24px #4f306210; }
+    .card:hover, .card:focus-visible { border-color: #7245ca; box-shadow: 0 4px 0 #7245ca; }
+    .card:focus-visible { outline: 3px solid #7245ca; outline-offset: 3px; }
+    .photo { aspect-ratio: 16 / 9; border-radius: 15px; background: #f1edf8; }
+    .caption { display: grid; grid-template-columns: 1fr auto; gap: 7px 8px; align-items: center; padding: 14px 10px 8px; }
+    h2 { margin: 0; font-size: 1.08rem; letter-spacing: -.035em; word-break: keep-all; }
+    .launch { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #6945be; color: white; font: 22px/1 system-ui, sans-serif; }
+    .description { grid-column: 1 / -1; margin: 0; min-height: 2.8em; line-height: 1.4; }
     @media (max-width: 980px) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 600px) { .games { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .games { grid-template-columns: 1fr; gap: 18px; } }
+    @media (prefers-reduced-motion: no-preference) {
+      .card { transition: transform .15s, box-shadow .15s, border-color .15s; }
+      .card:hover, .card:focus-visible { transform: translateY(-3px); }
+      .card:active { transform: translateY(1px); }
+    }
   </style>
 </head>
 <body>
@@ -30,6 +37,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>1인칭 도둑잡기</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -39,6 +47,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>3D FPS Rivals</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -48,6 +57,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>3D 추리 추격 게임</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -57,6 +67,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>도둑 잡기 (Cop vs Thief)</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -66,6 +77,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>1억 원 행운의 복권 긁기</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -75,6 +87,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>바이브 우주 슈팅</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -84,6 +97,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>파스텔 하늘색 핀볼 레이스</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
@@ -93,6 +107,7 @@
           <div class="photo"></div>
           <div class="caption">
             <h2>민우의 협동 총싸움</h2>
+            <span class="launch" aria-hidden="true">→</span>
             <p class="description"></p>
           </div>
         </a>
