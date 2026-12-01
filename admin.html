@@ -32,6 +32,12 @@
   <form id="editor"><fieldset id="fields" disabled>
     <div id="games"></div>
     <section class="publish">
+      <h2>GitHub 로그인으로 저장</h2>
+      <p>변경 파일을 내려받아 GitHub에 올리고 <b>Commit changes</b>를 누르세요. 파일 이름은 <b>game-details.json</b>이어야 합니다.</p>
+      <button id="export" type="button">① 변경 파일 내려받기</button>
+      <a href="https://github.com/jjhj0401-ui/web-games/upload/main" target="_blank" rel="noopener noreferrer">② GitHub 업로드 열기 ↗</a>
+    </section>
+    <details class="publish"><summary>토큰으로 바로 저장</summary>
       <label>GitHub 저장용 토큰
         <input id="token" type="password" autocomplete="off" required spellcheck="false">
       </label>
@@ -39,7 +45,7 @@
         <p>GitHub에서 Fine-grained token을 만들고 저장소는 <b>jjhj0401-ui/web-games</b>, Repository permissions의 <b>Contents</b>는 <b>Read and write</b>로 선택하세요. 발급한 토큰은 위 칸에 입력하세요. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 토큰 만들기</a></p>
       </details>
       <button id="save">모든 변경 저장</button>
-    </section>
+    </details>
   </fieldset></form>
   <p id="status" role="status">게임 목록을 불러오는 중…</p>
   <template id="row"><article>
@@ -56,6 +62,7 @@
   const status = document.querySelector('#status');
   const token = document.querySelector('#token');
   const save = document.querySelector('#save');
+  const exportButton = document.querySelector('#export');
   let sha, entries, pending = 0;
 
   async function thumbnail(file) {
@@ -107,10 +114,10 @@
     file.onchange = async () => {
       if (!file.files[0]) return;
       pending++;
-      file.disabled = clear.disabled = save.disabled = true;
+      file.disabled = clear.disabled = save.disabled = exportButton.disabled = true;
       try { entry.photo = await thumbnail(file.files[0]); renderPhoto(); status.textContent = '사진을 준비했어요. 편집 후 모든 변경 저장을 누르세요.'; }
       catch { file.value = ''; status.textContent = '사진을 읽지 못했어요. JPG, PNG 또는 WebP 파일을 다시 선택해 주세요.'; }
-      finally { file.disabled = clear.disabled = false; save.disabled = --pending > 0; }
+      finally { file.disabled = clear.disabled = false; save.disabled = exportButton.disabled = --pending > 0; }
     };
     document.querySelector('#games').append(card);
   }
@@ -126,6 +133,20 @@
     fields.disabled = false;
     status.textContent = '';
   }
+  exportButton.onclick = () => {
+    if (pending || fields.disabled) return;
+    for (const input of fields.querySelectorAll('input[type=text]')) {
+      if (!input.reportValidity()) return;
+    }
+    const file = new Blob([JSON.stringify(entries)], {type:'application/json'});
+    const url = URL.createObjectURL(file);
+    const download = document.createElement('a');
+    download.href = url;
+    download.download = 'game-details.json';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = '변경 파일을 준비했어요. GitHub 업로드 열기에서 이 파일을 올린 뒤 Commit changes를 누르세요.';
+  };
   document.querySelector('#editor').onsubmit = async event => {
     event.preventDefault();
     if (pending || fields.disabled) return;
