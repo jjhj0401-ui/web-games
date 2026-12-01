@@ -17,7 +17,7 @@
     .preview img { width: 100%; height: 100%; object-fit: cover; }
     label { display: block; margin-top: 10px; font-weight: 650; }
     input,textarea,button { font: inherit; } input,textarea { width: 100%; margin: 4px 0; }
-    textarea,input[type=password] { background: #14101c; color: white; border: 1px solid #847090; border-radius: 5px; padding: 8px; }
+    textarea,input[type=password],input[type=text] { background: #14101c; color: white; border: 1px solid #847090; border-radius: 5px; padding: 8px; }
     button { padding: 8px 14px; cursor: pointer; border: 0; border-radius: 6px; }
     button:disabled { opacity: .55; } .clear { font-size: .8rem; padding: 4px 8px; }
     #save { background: #63ffcf; font-weight: 750; margin-top: 8px; }
@@ -28,7 +28,7 @@
 <body><main>
   <a href="./">← 게임 모음집</a>
   <h1>게임 모음집 관리자</h1>
-  <p>바꿀 게임의 사진과 소개 글을 입력한 뒤 한 번에 저장하세요.</p>
+  <p>게임 제목, 사진, 소개 글을 편집한 뒤 한 번에 저장하세요.</p>
   <form id="editor"><fieldset id="fields" disabled>
     <div id="games"></div>
     <section class="publish">
@@ -44,6 +44,7 @@
   <p id="status" role="status">게임 목록을 불러오는 중…</p>
   <template id="row"><article>
     <h2></h2><div class="preview"></div>
+    <label>게임 제목<input type="text" required pattern=".*\S.*"></label>
     <label>소개 사진<input type="file" accept="image/jpeg,image/png,image/webp"></label>
     <button class="clear" type="button">사진 지우기</button>
     <label>게임 소개<textarea rows="2" placeholder="게임을 한두 줄로 소개해 주세요"></textarea></label>
@@ -80,8 +81,14 @@
     const key = link.getAttribute('href');
     const entry = entries[key] ||= {photo:'',description:''};
     const card = document.querySelector('#row').content.firstElementChild.cloneNode(true);
-    card.querySelector('h2').textContent = link.querySelector('.caption span').textContent;
-    const preview = card.querySelector('.preview'), file = card.querySelector('input');
+    const heading = card.querySelector('h2'), title = card.querySelector('input[type=text]');
+    const originalTitle = link.querySelector('.caption span').textContent;
+    heading.textContent = title.value = entry.title || originalTitle;
+    title.oninput = () => {
+      entry.title = title.value.trim();
+      heading.textContent = entry.title || originalTitle;
+    };
+    const preview = card.querySelector('.preview'), file = card.querySelector('input[type=file]');
     const clear = card.querySelector('.clear'), description = card.querySelector('textarea');
     function renderPhoto() {
       preview.textContent = '등록된 사진 없음';
@@ -129,7 +136,7 @@
       const content = btoa(Array.from(bytes, n => String.fromCharCode(n)).join(''));
       const response = await fetch(endpoint,{method:'PUT',headers:{
         Authorization:'Bearer ' + token.value.trim(), 'Content-Type':'application/json'
-      },body:JSON.stringify({message:'게임 소개 사진과 글 업데이트',branch:'main',sha,content})});
+      },body:JSON.stringify({message:'게임 모음집 정보 업데이트',branch:'main',sha,content})});
       if (!response.ok) {
         if (response.status === 409) throw Error('다른 변경이 먼저 저장됐어요. 소개 글을 복사한 뒤 새로고침해 주세요.');
         if ([401,403,404].includes(response.status)) throw Error('토큰의 유효 기간과 web-games 저장소의 Contents 쓰기 권한을 확인해 주세요.');

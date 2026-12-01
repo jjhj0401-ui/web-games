@@ -159,6 +159,7 @@
       for (const card of document.querySelectorAll('.card')) {
         const entry = details[card.getAttribute('href')];
         if (!entry) continue;
+        if (entry.title) card.querySelector('.caption span').textContent = entry.title;
         card.querySelector('.description').textContent = entry.description || '';
         if (entry.photo?.startsWith('data:image/jpeg;base64,')) {
           const image = new Image();
