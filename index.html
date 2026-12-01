@@ -35,6 +35,19 @@
     .slot { position: absolute; right: 12%; top: 40%; width: 6%; height: 14px; border: 3px solid var(--ink); border-radius: 50%; background: #288f7e; transform: rotate(15deg); }
     @media(max-width:620px) { body { padding: 14px 6px; } .games { grid-template-columns: 1fr; gap: 6px; } .card { min-height: 44px; } .screen { border-radius: 20px; } }
   @media(max-height:500px) { header { padding: 5px; } h1 { font-size: 1.5rem; } .hood { height: 12px; } .deck { height: 66px; } .screen, .bezel { padding: 7px; } .screen h2 { margin-bottom: 4px; } }
+    @media (min-width: 900px) {
+      main { width: min(100%, 1440px); height: min(800px, calc(100dvh - 36px)); }
+      header { padding: 7px; }
+      h1 { font-size: clamp(2rem, 4vh, 3rem); }
+      .hood { height: clamp(14px, 3vh, 28px); }
+      .bezel { padding: 12px; margin-inline: 3%; }
+      .screen { padding: 12px 20px; }
+      .screen h2 { margin-bottom: 8px; font-size: 1.3rem; }
+      .games { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(120px, 1fr)); scrollbar-gutter: auto; }
+      .card { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; gap: 6px; }
+      .photo { aspect-ratio: auto; align-self: stretch; }
+      .deck { height: clamp(66px, 9vh, 84px); }
+    }
   </style>
 </head>
 <body>
