@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>게임 모음집 관리자</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #151121; color: #faf5ff; font: 16px/1.5 system-ui,sans-serif; }
+    main { max-width: 1100px; margin: auto; padding: 32px 18px 60px; }
+    a { color: #7dffdb; }
+    h1 { margin: 12px 0 4px; } h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    #games { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 12px; margin: 20px 0; }
+    article,.publish { border: 1px solid #68517e; background: #251d35; padding: 16px; border-radius: 12px; }
+    .preview { display: grid; place-items: center; aspect-ratio: 16/9; background: #171221; border: 1px dashed #847090; margin: 0 0 10px; overflow: hidden; color: #c6b9d5; }
+    .preview img { width: 100%; height: 100%; object-fit: cover; }
+    label { display: block; margin-top: 10px; font-weight: 650; }
+    input,textarea,button { font: inherit; } input,textarea { width: 100%; margin: 4px 0; }
+    textarea,input[type=password] { background: #14101c; color: white; border: 1px solid #847090; border-radius: 5px; padding: 8px; }
+    button { padding: 8px 14px; cursor: pointer; border: 0; border-radius: 6px; }
+    button:disabled { opacity: .55; } .clear { font-size: .8rem; padding: 4px 8px; }
+    #save { background: #63ffcf; font-weight: 750; margin-top: 8px; }
+    fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+    #status { color: #ffe878; }
+  </style>
+</head>
+<body><main>
+  <a href="./">← 게임 모음집</a>
+  <h1>게임 모음집 관리자</h1>
+  <p>바꿀 게임의 사진과 소개 글을 입력한 뒤 한 번에 저장하세요.</p>
+  <form id="editor"><fieldset id="fields" disabled>
+    <div id="games"></div>
+    <section class="publish">
+      <label>GitHub 저장용 토큰
+        <input id="token" type="password" autocomplete="off" required spellcheck="false">
+      </label>
+      <details><summary>처음 저장할 때 토큰 준비하기</summary>
+        <p>GitHub에서 Fine-grained token을 만들고 저장소는 <b>jjhj0401-ui/web-games</b>, Repository permissions의 <b>Contents</b>는 <b>Read and write</b>로 선택하세요. 발급한 토큰은 위 칸에 입력하세요. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 토큰 만들기</a></p>
+      </details>
+      <button id="save">모든 변경 저장</button>
+    </section>
+  </fieldset></form>
+  <p id="status" role="status">게임 목록을 불러오는 중…</p>
+  <template id="row"><article>
+    <h2></h2><div class="preview"></div>
+    <label>소개 사진<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="clear" type="button">사진 지우기</button>
+    <label>게임 소개<textarea rows="2" placeholder="게임을 한두 줄로 소개해 주세요"></textarea></label>
+  </article></template>
+</main>
+<script>
+  const endpoint = 'https://api.github.com/repos/jjhj0401-ui/web-games/contents/game-details.json';
+  const fields = document.querySelector('#fields');
+  const status = document.querySelector('#status');
+  const token = document.querySelector('#token');
+  const save = document.querySelector('#save');
+  let sha, entries, pending = 0;
+
+  async function thumbnail(file) {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const ratio = Math.min(1, 640 / bitmap.width, 480 / bitmap.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#171322';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [.78,.62,.45,.28]) {
+        const photo = canvas.toDataURL('image/jpeg', quality);
+        if (photo.length < 110000) return photo;
+      }
+      throw Error('더 작은 사진을 선택해 주세요.');
+    } finally { bitmap.close(); }
+  }
+
+  function addCard(link) {
+    const key = link.getAttribute('href');
+    const entry = entries[key] ||= {photo:'',description:''};
+    const card = document.querySelector('#row').content.firstElementChild.cloneNode(true);
+    card.querySelector('h2').textContent = link.querySelector('.caption span').textContent;
+    const preview = card.querySelector('.preview'), file = card.querySelector('input');
+    const clear = card.querySelector('.clear'), description = card.querySelector('textarea');
+    function renderPhoto() {
+      preview.textContent = '등록된 사진 없음';
+      if (entry.photo) {
+        const image = new Image();
+        image.src = entry.photo;
+        image.alt = '소개 사진 미리보기';
+        preview.replaceChildren(image);
+      }
+      clear.hidden = !entry.photo;
+    }
+    renderPhoto();
+    description.value = entry.description || '';
+    description.oninput = () => { entry.description = description.value; };
+    clear.onclick = () => { entry.photo = ''; file.value = ''; renderPhoto(); };
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      pending++;
+      file.disabled = clear.disabled = save.disabled = true;
+      try { entry.photo = await thumbnail(file.files[0]); renderPhoto(); status.textContent = '사진을 준비했어요. 편집 후 모든 변경 저장을 누르세요.'; }
+      catch { file.value = ''; status.textContent = '사진을 읽지 못했어요. JPG, PNG 또는 WebP 파일을 다시 선택해 주세요.'; }
+      finally { file.disabled = clear.disabled = false; save.disabled = --pending > 0; }
+    };
+    document.querySelector('#games').append(card);
+  }
+
+  async function loadEditor() {
+    const [home, data] = await Promise.all([fetch('index.html'), fetch(endpoint + '?ref=main',{cache:'no-store'})]);
+    if (!home.ok || !data.ok) throw Error();
+    const menu = new DOMParser().parseFromString(await home.text(),'text/html');
+    const blob = await data.json();
+    sha = blob.sha;
+    entries = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(blob.content), c => c.charCodeAt(0))));
+    menu.querySelectorAll('a.card').forEach(addCard);
+    fields.disabled = false;
+    status.textContent = '';
+  }
+  document.querySelector('#editor').onsubmit = async event => {
+    event.preventDefault();
+    if (pending || fields.disabled) return;
+    fields.disabled = true;
+    status.textContent = '저장 중…';
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(entries));
+      const content = btoa(Array.from(bytes, n => String.fromCharCode(n)).join(''));
+      const response = await fetch(endpoint,{method:'PUT',headers:{
+        Authorization:'Bearer ' + token.value.trim(), 'Content-Type':'application/json'
+      },body:JSON.stringify({message:'게임 소개 사진과 글 업데이트',branch:'main',sha,content})});
+      if (!response.ok) {
+        if (response.status === 409) throw Error('다른 변경이 먼저 저장됐어요. 소개 글을 복사한 뒤 새로고침해 주세요.');
+        if ([401,403,404].includes(response.status)) throw Error('토큰의 유효 기간과 web-games 저장소의 Contents 쓰기 권한을 확인해 주세요.');
+        throw Error('GitHub 저장 오류 (' + response.status + ').');
+      }
+      sha = (await response.json()).content.sha;
+      token.value = '';
+      status.textContent = '저장했어요. GitHub Pages 배포가 끝나면 게임 모음집에 반영됩니다.';
+    } catch (error) { status.textContent = error.message || '저장하지 못했어요.'; }
+    finally { fields.disabled = false; }
+  };
+  loadEditor().catch(() => { status.textContent = '게임 정보를 불러오지 못했어요. 잠시 후 새로고침해 주세요.'; });
+</script>
+</body></html>

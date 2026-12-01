@@ -9,7 +9,9 @@
     :root { --mint: #63ffcf; --pink: #ffa6e8; --ink: #0c0c17; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 14px 12px 22px; background-color: #151125; background-image: radial-gradient(#706083 1px, transparent 1px), linear-gradient(160deg,#101422,#291237); background-size: 34px 34px, cover; font-family: system-ui,sans-serif; }
     main { height: min(840px, calc(100dvh - 36px)); display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; width: min(100%, 800px); filter: drop-shadow(0 14px 0 #080711); }
-    header { padding: 14px; border: 5px solid #090916; outline: 2px solid #44cddb; outline-offset: -7px; text-align: center; background: #111021; }
+    header { position: relative; padding: 14px; border: 5px solid #090916; outline: 2px solid #44cddb; outline-offset: -7px; text-align: center; background: #111021; }
+    .admin { position: absolute; right: 9px; bottom: 6px; color: #ddd1ee; font-size: .72rem; }
+    .description { white-space: pre-line; overflow-wrap: anywhere; }
     h1 { margin: 0; color: #ffe878; font: 1000 clamp(1.8rem,5vw,3.25rem)/1.2 system-ui,sans-serif; letter-spacing: -.05em; text-shadow: 3px 3px #705bc5; }
     h1::before, h1::after { content: "✦"; font-size: .55em; color: var(--mint); margin: 0 .7em; vertical-align: middle; }
     .hood { height: clamp(22px,4vw,44px); background: var(--mint); clip-path: polygon(0 0,100% 0,96% 100%,4% 100%); }
@@ -52,7 +54,7 @@
 </head>
 <body>
   <main>
-    <header><h1>게임 모음집</h1></header>
+    <header><h1>게임 모음집</h1><a class="admin" href="admin.html">관리자</a></header>
     <div class="hood" aria-hidden="true"></div>
     <div class="bezel"><nav class="screen" aria-labelledby="select-title">
     <h2 id="select-title">게임 선택</h2>
@@ -149,5 +151,24 @@
     </nav></div>
     <div class="deck" aria-hidden="true"><i class="stick"></i><i class="buttons"></i><i class="slot"></i></div>
   </main>
+  <script>
+    async function showGameDetails() {
+      const response = await fetch('game-details.json', {cache: 'no-cache'});
+      if (!response.ok) return;
+      const details = await response.json();
+      for (const card of document.querySelectorAll('.card')) {
+        const entry = details[card.getAttribute('href')];
+        if (!entry) continue;
+        card.querySelector('.description').textContent = entry.description || '';
+        if (entry.photo?.startsWith('data:image/jpeg;base64,')) {
+          const image = new Image();
+          image.alt = '';
+          image.src = entry.photo;
+          card.querySelector('.photo').replaceChildren(image);
+        }
+      }
+    }
+    showGameDetails().catch(console.error);
+  </script>
 </body>
 </html>
