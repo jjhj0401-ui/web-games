@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>게임 모음집</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f7f7f2; color: #222922; font-family: system-ui, sans-serif; }
+    main { width: min(1200px, 91%); margin: 0 auto; padding: clamp(36px, 7vw, 88px) 0; }
+    h1 { margin: 0 0 28px; padding-bottom: 20px; border-bottom: 2px solid currentColor; font-size: clamp(2rem, 5vw, 4rem); letter-spacing: -.06em; }
+    .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 18px; }
+    .card { display: block; height: 100%; overflow: hidden; border: 1px solid #ccd2c9; border-radius: 14px; background: white; color: inherit; text-decoration: none; }
+    .card:hover, .card:focus-visible { border-color: #306b4e; box-shadow: 0 3px 14px #19372818; }
+    .card:focus-visible { outline: 3px solid #306b4e; outline-offset: 3px; }
+    .photo { aspect-ratio: 16 / 9; background: #e8ede6; }
+    .caption { padding: 16px 18px; }
+    h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.035em; }
+    .description { margin: 6px 0 0; min-height: 2.8em; line-height: 1.4; }
+    @media (max-width: 980px) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .games { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>게임 모음집</h1>
+    <ul class="games">
+      <li>
+        <a class="card" href="강_준1.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>1인칭 도둑잡기</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="이_민.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>3D FPS Rivals</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="한_우.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>3D 추리 추격 게임</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="catch안_연%20(1).html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>도둑 잡기 (Cop vs Thief)</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="code_기_랑.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>1억 원 행운의 복권 긁기</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="code_김_윤.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>바이브 우주 슈팅</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="code_이_소.html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>파스텔 하늘색 핀볼 레이스</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+      <li>
+        <a class="card" href="woo_shooting_game%20(1).html">
+          <div class="photo"></div>
+          <div class="caption">
+            <h2>민우의 협동 총싸움</h2>
+            <p class="description"></p>
+          </div>
+        </a>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>
