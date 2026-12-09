@@ -435,7 +435,7 @@
       if (gameState !== "PLAYING") return;
 
       // 1. 경찰 이동
-      let copSpeed = cop.speed;
+      let copSpeed = cop.speed * (Date.now() < cop.speedBoostTimer ? 1.4 : 1);
       let isMoving = false;
       if (keys["Shift"] || keys["shift"]) {
         if (cop.stamina > 0) {
@@ -514,20 +514,11 @@
             }
           });
         }
-      // 1. 경찰 이동
-      let copSpeed = cop.speed;
-      if (Date.now() < cop.speedBoostTimer) {
-        copSpeed *= 1.4; // 신고 접수 시 3초간 속도 40% 증가
-      }
-      let isMoving = false;
-      if (keys["Shift"] || keys["shift"]) {
-        if (cop.stamina > 0) {
-          copSpeed *= 1.6;
-          cop.stamina = Math.max(0, cop.stamina - 0.4);
-        }
-      } else {
-        cop.stamina = Math.min(100, cop.stamina + 0.2);
-      }
+        if (thief.gems > 0) {
+          if (getDist(cop, thief) < cop.radius + thief.radius) {
+            thief.state = "caught";
+            thief.vx = thief.vy = 0;
+          }
         } else {
           // 보석 훔치기 전 경찰과 접촉 시 안내
           if (getDist(cop, thief) < cop.radius + thief.radius + 5) {
@@ -537,7 +528,7 @@
         }
 
         // 도둑 승리 조건 (보석 2개 + 탈출구 도달)
-        if (thief.gems >= 2 &&
+        if (thief.state === "free" && thief.gems >= 2 &&
             thief.x > exitZone.x && thief.x < exitZone.x + exitZone.w &&
             thief.y > exitZone.y && thief.y < exitZone.y + exitZone.h) {
           endGame("THIEF_WIN", "🏆 도둑 승리!", "보석 2개를 무사히 훔쳐 탈출했습니다!");
@@ -563,6 +554,10 @@
             thief.jailEscapeCount = 0;
             cop.speak("감옥에 가두었다! 탈옥을 막아라!", 2000);
             thief.speak("Q키 5번 연타해서 탈옥해!", 2500);
+          }
+        }
+      }
+
       // 4. 시민 및 구경꾼 배회 AI & 신고 시스템
       citizens.forEach(c => {
         updateNPCMovement(c, 1.0);
