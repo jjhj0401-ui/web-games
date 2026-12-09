@@ -113,6 +113,7 @@
             <div class="btn-act" id="btn-fire">발사</div>
             <div class="btn-act" id="btn-reload">장전 (R)</div>
             <div class="btn-act" id="btn-jump">점프</div>
+            <div class="btn-act" id="btn-slide">슬라이딩</div>
         </div>
     </div>
 
@@ -249,7 +250,11 @@
             scene.add(sun);
 
             window.addEventListener('resize', onWindowResize);
-            window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; keys[e.code] = true; });
+            window.addEventListener('keydown', e => {
+                keys[e.key.toLowerCase()] = true;
+                keys[e.code] = true;
+                if (e.key === 'Shift' && !e.repeat && document.getElementById('menu-screen').style.display === 'none') slide();
+            });
             window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; keys[e.code] = false; });
 
             document.getElementById('btn-start-game').addEventListener('click', startGame);
@@ -269,12 +274,7 @@
             document.getElementById('btn-jump').addEventListener('click', () => {
                 if (player.isGrounded) { player.velY = 0.22; player.isGrounded = false; }
             });
-            document.getElementById('btn-slide').addEventListener('click', () => {
-                if (!player.isSliding) {
-                    player.isSliding = true; player.speed = 0.35;
-                    setTimeout(() => { player.isSliding = false; player.speed = 0.15; }, 600);
-                }
-            });
+            document.getElementById('btn-slide').addEventListener('click', slide);
 
             // 마우스 드래그 및 터치 드래그 시점 회전 기능
             let isDragging = false;
@@ -346,6 +346,37 @@
                     fireWeapon();
                 }
             });
+        }
+
+        function slide() {
+            if (player.isSliding) return;
+            player.isSliding = true;
+            player.speed = 0.35;
+            setTimeout(() => { player.isSliding = false; player.speed = 0.15; }, 600);
+        }
+
+        function spawnEntities() {
+            for (const item of [...teammates, ...enemies, ...projectiles]) {
+                scene.remove(item.mesh);
+                item.mesh.geometry.dispose();
+                item.mesh.material.dispose();
+            }
+            projectiles = [];
+            player.pos.set(0, 1.6, 28);
+            player.rotX = player.rotY = player.velY = 0;
+            player.isGrounded = true;
+            camera.position.copy(player.pos);
+            function spawn(x, z, color) {
+                const mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(1, 2, 1),
+                    new THREE.MeshStandardMaterial({ color })
+                );
+                mesh.position.set(x, 1, z);
+                scene.add(mesh);
+                return {mesh, hp: 100, lastShot: Date.now(), fireRate: 1200};
+            }
+            teammates = [spawn(-5, 26, 0x00cfff)];
+            enemies = [spawn(-5, -26, 0xff3344), spawn(5, -26, 0xff3344)];
         }
 
         function startGame() {
@@ -539,7 +570,7 @@
         function buildMap(type) {
             const toRemove = [];
             scene.children.forEach(child => {
-                if (!child.isLight) toRemove.push(child);
+                if (!child.isLight && child !== camera) toRemove.push(child);
             });
             toRemove.forEach(child => scene.remove(child));
 
