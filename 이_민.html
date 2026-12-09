@@ -293,7 +293,7 @@
                 initAudio();
                 window.focus();
                 if (document.getElementById('menu-screen').style.display === 'none') {
-                    try { container.requestPointerLock(); } catch(err) {}
+                    container.requestPointerLock?.()?.catch(() => {});
                 }
             });
 
@@ -340,9 +340,8 @@
                 }
             }, { passive: true });
 
-            document.addEventListener('mousedown', (e) => {
-                initAudio();
-                if (e.button === 0 && document.getElementById('menu-screen').style.display === 'none' && !isDragging) {
+            container.addEventListener('mousedown', (e) => {
+                if (e.button === 0 && document.pointerLockElement === container && document.getElementById('menu-screen').style.display === 'none') {
                     fireWeapon();
                 }
             });
